@@ -19,6 +19,7 @@ MIN_SIGN_S = 0.2  # shorter raised pieces are reported as removed (no_sign)
 MAX_SIGN_S = 5.0  # a sign held longer is cut
 MAX_SEGMENT_FRAMES = 1024  # contract: bounded buffer per message
 REST_LINE_SHOULDER_WIDTHS = 1.4  # wrist this far below the shoulders counts as hands down
+REST_LINE_ASPECT = 16 / 9  # width / height of the clips REST_LINE_SHOULDER_WIDTHS was tuned on
 
 # Scoring
 SCORE_TEMPERATURE = 0.1  # softmax temperature over cosine scores -> confidence

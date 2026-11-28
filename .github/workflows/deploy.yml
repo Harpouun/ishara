@@ -32,6 +32,8 @@ jobs:
       ACR: ${{ vars.ACR_NAME }}
       DOMAIN: ${{ vars.ACA_DOMAIN }}
       STORAGE: ${{ vars.STORAGE_ACCOUNT }}
+      # Pull-only ACR token: the Express environment cannot pull with a managed identity.
+      ACR_PULL_PASSWORD: ${{ secrets.ACR_PULL_PASSWORD }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
@@ -44,6 +46,8 @@ jobs:
           subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
 
       # Images build on the runner: Azure for Students does not permit ACR Tasks (az acr build).
+      # No provenance or SBOM attestations, so Container Apps pulls a plain image manifest rather
+      # than an OCI index with attestation entries.
       - name: Registry login
         run: az acr login -n "$ACR"
 
@@ -51,20 +55,20 @@ jobs:
         if: hashFiles('backend/Dockerfile') != ''
         run: |
           image="$ACR.azurecr.io/ishara-api:$SHA"
-          docker build -f backend/Dockerfile -t "$image" .
+          docker build --provenance=false --sbom=false -f backend/Dockerfile -t "$image" .
           docker push "$image"
-          az containerapp update -g "$RG" -n "ishara-api-$STAGE" --image "$image" -o none
+          infra/azure/deploy-app.sh "ishara-api-$STAGE" "$image"
 
       - name: Web image
         if: hashFiles('frontend/package-lock.json') != ''
         run: |
           image="$ACR.azurecr.io/ishara-web:$SHA"
-          docker build -f infra/web/Dockerfile -t "$image" \
+          docker build --provenance=false --sbom=false -f infra/web/Dockerfile -t "$image" \
             --build-arg "NEXT_PUBLIC_API_URL=https://ishara-api-$STAGE.$DOMAIN" \
             --build-arg "NEXT_PUBLIC_CLIPS_BASE_URL=https://$STORAGE.blob.core.windows.net/clips" \
             --build-arg "NEXT_PUBLIC_APP_ENV=$STAGE" .
           docker push "$image"
-          az containerapp update -g "$RG" -n "ishara-web-$STAGE" --image "$image" -o none
+          infra/azure/deploy-app.sh "ishara-web-$STAGE" "$image"
 
       - name: Smoke test
         if: hashFiles('backend/Dockerfile') != ''

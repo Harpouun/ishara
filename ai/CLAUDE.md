@@ -36,10 +36,10 @@ Python 3.11, NumPy, MediaPipe (pose, hands, face landmarks), PyTorch, ONNX + ONN
 src/ishara/config.py     every tunable constant
 src/ishara/features/     layout.py, extract.py, normalise.py, FACE_POINTS, FEATURE_DIM, __feature_version__
 src/ishara/segment/      pause.py (hands-down pause segmenter)
-src/ishara/models/       encoder.py (Encoder, CosFace, PrototypeRecogniser)
-src/ishara/data/         hf_landmarks.py, msl.py, packed.py, augment.py
+src/ishara/models/       encoder.py (Encoder, CosFace, PrototypeRecogniser), dtw.py (baseline)
+src/ishara/data/         hf_landmarks.py, msl.py, clips.py, packed.py, augment.py
 src/ishara/recognise.py  runtime for the worker (ONNX -> contract recognition JSON)
-src/ishara/train.py, eval.py, export.py
+src/ishara/train.py, eval.py, eval_segmentation.py, export.py, deploy.py
 configs/                 *.yaml
 reports/                 vocab_counts.csv, eval summaries (small text files only)
 tests/                   feature shape and normalisation tests, export parity test

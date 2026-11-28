@@ -1,12 +1,16 @@
-"""Export the deployable recogniser: recogniser-<version>.onnx, vocab.json (API shape), manifest.json.
+"""Export the deployable recogniser into one directory the worker loads as a whole:
+recogniser-<version>.onnx, vocab.json (API shape), manifest.json, holistic_landmarker.task (MediaPipe).
 
 python -m ishara.export --run <run dir> --vocab configs/vocab-v1.json --version isolated-a-0.1 --out <dir>
+    --landmarker <holistic_landmarker.task>
 python -m ishara.export --check --run <run dir> --vocab configs/vocab-v1.json --out <dir>/<version>
     re-runs ONNX vs PyTorch parity on the test input of an existing export.
 """
 
 import argparse
+import hashlib
 import json
+import shutil
 import sys
 import time
 from pathlib import Path
@@ -19,7 +23,7 @@ from ishara.data.msl import norm_gloss
 from ishara.data.packed import load_packed
 from ishara.features import FACE_POINTS, FEATURE_DIM, POSE_POINTS, __feature_version__, model_input
 from ishara.models.encoder import Encoder, PrototypeRecogniser
-from ishara.recognise import FIRST_SIGN_INDEX, softmax
+from ishara.recognise import FIRST_SIGN_INDEX, LANDMARKER_FILE, softmax
 from ishara.train import embed
 
 PARITY_TOLERANCE = 1e-4
@@ -101,6 +105,7 @@ def main() -> None:
     ap.add_argument("--vocab", type=Path, required=True)
     ap.add_argument("--out", type=Path, required=True)
     ap.add_argument("--version")
+    ap.add_argument("--landmarker", type=Path, help="MediaPipe holistic_landmarker.task shipped with the model")
     ap.add_argument("--check", action="store_true")
     a = ap.parse_args()
     vocab_cfg = json.loads(a.vocab.read_text(encoding="utf-8"))
@@ -113,10 +118,12 @@ def main() -> None:
         print(f"parity max abs diff {diff:.2e} (tolerance {PARITY_TOLERANCE})")
         sys.exit(0 if diff <= PARITY_TOLERANCE else 1)
 
-    if not a.version:
-        raise SystemExit("--version is required to export")
+    if not a.version or not a.landmarker:
+        raise SystemExit("--version and --landmarker are required to export")
     out = a.out / a.version
     out.mkdir(parents=True, exist_ok=True)
+    shutil.copyfile(a.landmarker, out / LANDMARKER_FILE)
+    landmarker_sha = hashlib.sha256((out / LANDMARKER_FILE).read_bytes()).hexdigest()
     onnx_path = out / f"recogniser-{a.version}.onnx"
     torch.onnx.export(
         model,
@@ -152,6 +159,7 @@ def main() -> None:
         "held_out_metrics": evals,
         "encoder_run": {"name": a.run.name, "datasets": run_cfg.get("datasets"), "git_sha": run_cfg.get("git_sha")},
         "parity_max_abs_diff": diff,
+        "landmarker": {"file": LANDMARKER_FILE, "sha256": landmarker_sha},
         "credits": CREDITS,
         "created": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
     }

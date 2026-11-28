@@ -22,6 +22,9 @@ train = [
     "opencv-python>=4.9",
     "pyyaml>=6",
 ]
+deploy = [
+    "azure-storage-blob>=12.20",
+]
 dev = [
     "pytest>=8",
     "ruff>=0.6",

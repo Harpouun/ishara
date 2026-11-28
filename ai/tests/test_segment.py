@@ -25,6 +25,16 @@ def test_hands_up_uses_pose_wrist_when_hand_model_drops_out():
     assert not hands_up(frame(False, np.random.default_rng(0)))
 
 
+def test_empty_frame_is_hands_down_without_warnings():
+    import warnings
+
+    from ishara.features import K
+
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        assert not hands_up(np.full((K, 3), np.nan, np.float32))
+
+
 def test_two_signs_with_short_pause_then_message_end():
     events = run([(False, 5), (True, 20), (False, REST_FRAMES + 2), (True, 15), (False, MESSAGE_END_FRAMES + 1)])
     kinds = [type(e) for e in events]

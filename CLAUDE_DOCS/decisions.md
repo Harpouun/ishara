@@ -32,7 +32,7 @@
 - **Decision:** Build a sliding-window classifier with a "no sign" class, an isolated-sign model with a DTW fallback, and a CTC model for continuous signing. The worker loads whichever the model manifest names.
 - **Why:** Different data regimes favour different models; DTW works with very few examples; CTC handles continuous signing without timing labels.
 - **Alternatives:** One model only.
-- **Status:** Superseded by ADR-009 (2026-11-28)
+- **Status:** Superseded by ADR-011 (2026-11-28)
 
 ### ADR-005: Keypoints include face
 - **Date:** 2026-11-28
@@ -61,14 +61,14 @@
 - **Why:** Professional, reviewable history without a staging branch that would duplicate the dev preview for a 3-person, 36-hour build.
 - **Alternatives:** Separate staging branch (rejected), trunk-only (less reviewable).
 - **Status:** Accepted
-### ADR-009: One embedding recogniser with sign prototypes, pause segmentation; CTC deferred
+### ADR-011: One embedding recogniser with sign prototypes, pause segmentation; CTC deferred
 - **Date:** 2026-11-28
 - **Decision:** One encoder (Linear, 3 depthwise Conv1D blocks, 2 Transformer layers, attention pooling, 256-d unit embedding; 1.24M parameters) recognises a sign by cosine similarity to reference clips of each vocabulary sign. The deaf person lowers their hands briefly after each sign; `ishara.segment.PauseSegmenter` cuts there and each piece is recognised as one isolated sign. The exported ONNX has the prototypes built in and outputs one score per sign.
 - **Why:** The public MoSL data has about one clip per sign, so a classifier per sign cannot be trained; an embedding learned from other sign languages plus MoSL reference clips can. Lab results (unseen signs, unseen signers): 20 signs, 3 reference signers, 85% top-1 / 97% top-3 (DTW 64%); MSL leave-one-clip-out, 10 signs, 57% top-1 / 71% top-3. Separating signs in chained clips: a 0.3 s hands-down pause gave a 34% sign error rate; sliding windows (77%) and speed minima (over 100%) failed. CTC needs continuous MoSL data that does not exist publicly. Details: `ai/reports/eval-2026-11-28.md`.
 - **Alternatives:** Sliding-window classifier with a "no sign" class (tested, fails without pauses); DTW nearest neighbour (kept as an evaluation baseline, 13 to 30 points worse); CTC (deferred).
 - **Status:** Accepted
 
-### ADR-010: Encoder pre-training on public landmark datasets with signer ids
+### ADR-012: Encoder pre-training on public landmark datasets with signer ids
 - **Date:** 2026-11-28
 - **Decision:** Train the encoder on MediaPipe Holistic landmarks of KSL, MINDS-Libras, LIBRAS-UFOP and INCLUDE-50 (Hugging Face `danielelvs/*_mediapipe`, 34 signers, 193 signs) plus the MSL glosses that have a single clip. MSL glosses with 2+ clips are never trained on; they measure accuracy.
 - **Why:** Variety of signers in training is what makes the embedding transfer to new people (KSL's 20 signers drive most of the gain). These landmarks come from MediaPipe Holistic, the same landmark set as our extractor, and only our columns are downloaded.
@@ -78,5 +78,5 @@
 ---
 
 ## Change Log
-- 2026-11-28 13:30 UTC | ADR-004 superseded by ADR-009 (embedding recogniser, pause segmentation, CTC deferred); ADR-010 pre-training data | Fatih (feat/ai-recogniser, lab evaluation)
+- 2026-11-28 13:30 UTC | ADR-004 superseded by ADR-011 (embedding recogniser, pause segmentation, CTC deferred); ADR-012 pre-training data | Fatih (feat/ai-recogniser, lab evaluation)
 - 2026-11-28 00:30 UTC | ADR-001 to ADR-008 recorded from team decisions | Fatih

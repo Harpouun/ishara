@@ -52,31 +52,14 @@ export function DeafPanel({
   const recording = phase.kind === "recording";
   // Pulse rings invite a first-time user to the shutter, then stay out of the way.
   const [hasRecorded, setHasRecorded] = useState(false);
-  // Before every recording: the rhythm notice and a countdown, then recording starts on its own.
-  const [primingAt, setPrimingAt] = useState<number | null>(null);
-  const priming = primingAt !== null && CAN_RECORD.has(phase.kind) && !sheetOpen;
-  const countdown = useCountdown(priming ? primingAt : null, TIMING.recordCoachMs);
-
-  useEffect(() => {
-    if (primingAt === null) return;
-    // Anything that takes the shutter away (lost connection, a sheet) cancels the countdown instead.
-    const canPrime = CAN_RECORD.has(phase.kind) && !sheetOpen;
-    const wait = canPrime ? Math.max(0, primingAt + TIMING.recordCoachMs - Date.now()) : 0;
-    const id = setTimeout(() => {
-      setPrimingAt(null);
-      if (canPrime) actions.recordStart();
-    }, wait);
-    return () => clearTimeout(id);
-  }, [primingAt, phase.kind, sheetOpen, actions]);
-
-  const startNow = () => {
-    setPrimingAt(null);
-    actions.recordStart();
-  };
+  // Each new conversation opens on the rhythm notice (one sign, then a pause). The record button only
+  // appears once the person taps OK. This panel stays mounted across turns, so it shows once per conversation.
+  const [coachSeen, setCoachSeen] = useState(false);
+  const coachOpen = !coachSeen && !blocked && !sheetOpen;
 
   return (
     <div className="relative h-full min-h-0 overflow-hidden bg-ink text-white">
-      <CameraStage videoRef={videoRef} phase={basePhase.kind} guide={phase.kind === "ready" && !sheetOpen && !priming} />
+      <CameraStage videoRef={videoRef} phase={basePhase.kind} guide={phase.kind === "ready" && !sheetOpen && !coachOpen} />
 
       {/* Scrims keep the floating controls readable over any background. */}
       <span aria-hidden className="pointer-events-none absolute inset-x-0 top-0 h-36 bg-gradient-to-b from-black/60 to-transparent" />
@@ -87,27 +70,20 @@ export function DeafPanel({
       {recording && <SignRhythm size="sm" className="absolute inset-x-0 top-[8.75rem]" />}
 
       <AnimatePresence>
-        {priming && (
-          <div key="coach" className="absolute inset-0 grid place-items-center px-5 pb-44">
+        {coachOpen && (
+          <div key="coach" className="absolute inset-0 grid place-items-center px-5">
             <motion.section
-              role="status"
+              role="dialog"
               aria-label={t.signing.coachTitle}
               initial={{ opacity: 0, y: 16, scale: 0.96 }}
               animate={{ opacity: 1, y: 0, scale: 1 }}
-              exit={{ opacity: 0, scale: 0.96 }}
-              transition={{ duration: 0.25, ease: [0.05, 0.7, 0.1, 1] }}
-              className="relative flex w-full max-w-sm flex-col items-center gap-5 rounded-[28px] bg-black/60 px-5 pt-7 pb-6 text-center ring-1 ring-white/15 backdrop-blur-xl"
+              exit={{ opacity: 0, y: 24, scale: 0.96 }}
+              transition={{ duration: 0.3, ease: [0.05, 0.7, 0.1, 1] }}
+              className="flex w-full max-w-sm flex-col items-center gap-6 rounded-[28px] bg-black/60 px-5 pt-8 pb-6 text-center ring-1 ring-white/15 backdrop-blur-xl"
             >
-              <button
-                type="button"
-                onClick={() => setPrimingAt(null)}
-                aria-label={t.signing.cancelRecord}
-                className="absolute end-2 top-2 grid size-12 place-items-center rounded-full text-white/80 transition-transform active:scale-95"
-              >
-                <X aria-hidden className="size-6" strokeWidth={2.5} />
-              </button>
               <SignRhythm size="lg" />
               <p className="text-[22px] leading-snug font-bold text-white">{t.signing.coachTitle}</p>
+              <IconButton tone="signal" onDark icon={<Check className="size-8" strokeWidth={3} />} label={t.signing.coachOk} onClick={() => setCoachSeen(true)} />
             </motion.section>
           </div>
         )}
@@ -125,7 +101,7 @@ export function DeafPanel({
         )}
       </AnimatePresence>
 
-      {BUSY.has(phase.kind) && (
+      {BUSY.has(phase.kind) && !coachOpen && (
         <div className="absolute inset-0 grid place-items-center">
           <GlassPill icon={<LoaderCircle className="size-6 animate-spin motion-reduce:animate-none" />} label={statusLabel(phase, t)} shimmer />
         </div>
@@ -135,31 +111,28 @@ export function DeafPanel({
 
       {blocked && <Blocked phase={basePhase} onRetryCamera={actions.retryCamera} onPhrases={() => setPhrasesOpen(true)} onEnd={onEnd} />}
 
-      {!blocked && !sheetOpen && (
+      {!blocked && !sheetOpen && !coachOpen && (
         <div className="absolute inset-x-0 bottom-0 flex flex-col items-center gap-5 px-5 pb-[max(1.5rem,env(safe-area-inset-bottom))]">
           {recording && <PartialChips signs={[...phase.segments.flatMap((s) => s.signs), ...(phase.partial?.signs ?? [])]} />}
-          {phase.kind === "ready" && !priming && <GlassPill icon={<Hand className="size-5 text-[#ff8a7a]" />} label={t.signing.ready} />}
+          {phase.kind === "ready" && <GlassPill icon={<Hand className="size-5 text-[#ff8a7a]" />} label={t.signing.ready} />}
 
           <div className="grid w-full grid-cols-[1fr_auto_1fr] items-end">
             <div className="justify-self-start">
-              {!recording && !priming && <IconButton tone="glass" onDark icon={<MessageSquareText className="size-7" />} label={t.phrases.open} onClick={() => setPhrasesOpen(true)} />}
+              {!recording && <IconButton tone="glass" onDark icon={<MessageSquareText className="size-7" />} label={t.phrases.open} onClick={() => setPhrasesOpen(true)} />}
             </div>
             <Shutter
               recording={recording}
               disabled={!recording && !CAN_RECORD.has(phase.kind)}
               startedAt={recording ? phase.startedAt : null}
               invite={!hasRecorded}
-              count={priming ? countdown : null}
-              label={recording ? t.signing.stop : priming ? t.signing.startNow : t.signing.record}
+              label={recording ? t.signing.stop : t.signing.record}
               onClick={
                 recording
                   ? actions.recordStop
-                  : priming
-                    ? startNow
-                    : () => {
-                        setHasRecorded(true);
-                        setPrimingAt(Date.now());
-                      }
+                  : () => {
+                      setHasRecorded(true);
+                      actions.recordStart();
+                    }
               }
             />
             <span />
@@ -217,7 +190,6 @@ function Shutter({
   disabled,
   startedAt,
   invite,
-  count,
   label,
   onClick,
 }: {
@@ -225,8 +197,7 @@ function Shutter({
   disabled: boolean;
   startedAt: number | null;
   invite: boolean;
-  /** Seconds left before recording starts on its own; shown inside the shutter. */
-  count: number | null;
+
   label: string;
   onClick(): void;
 }) {
@@ -234,7 +205,7 @@ function Shutter({
   return (
     <button type="button" onClick={onClick} disabled={disabled} className="group flex flex-col items-center gap-2 disabled:opacity-40">
       <span aria-hidden className="relative grid size-[92px] place-items-center rounded-full ring-[5px] ring-white transition-transform duration-150 ease-out group-active:scale-95">
-        {invite && count === null && !recording && !disabled && (
+        {invite && !recording && !disabled && (
           // Pulse rings: the one action on this screen calls the eye, without a word.
           <>
             <span className="pulse-ring absolute inset-0 rounded-full ring-2 ring-white/70" />
@@ -250,30 +221,12 @@ function Shutter({
           className={cn(
             "bg-signal transition-all duration-200 ease-[cubic-bezier(.2,.8,.2,1)]",
             recording ? "size-9 rounded-xl" : "size-[70px] rounded-full",
-            "grid place-items-center",
           )}
-        >
-          {count !== null && (
-            <motion.span key={count} initial={{ scale: 1.5, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} className="text-4xl font-black tabular-nums text-on-signal">
-              {count}
-            </motion.span>
-          )}
-        </span>
+        />
       </span>
       <span className="text-base font-bold text-white [text-shadow:0_1px_8px_rgb(0_0_0/0.6)]">{label}</span>
     </button>
   );
-}
-
-function useCountdown(startedAt: number | null, totalMs: number): number {
-  const [now, setNow] = useState(() => Date.now());
-  useEffect(() => {
-    if (startedAt === null) return;
-    const id = setInterval(() => setNow(Date.now()), 100);
-    return () => clearInterval(id);
-  }, [startedAt]);
-  if (startedAt === null) return 0;
-  return Math.max(1, Math.ceil((startedAt + totalMs - Math.max(now, startedAt)) / 1000));
 }
 
 function useProgress(startedAt: number | null, totalMs: number): number {

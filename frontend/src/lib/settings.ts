@@ -75,11 +75,6 @@ export const TIMING = {
   readTimeoutMs: 4_000,
   /** Recordings stop on their own here: the worker keeps at most about 34 s (1024 frames) per segment. */
   maxRecordingMs: 30_000,
-  /**
-   * The rhythm notice (sign, pause, sign) shown before every recording, ending in a countdown. The pauses
-   * are what let the recogniser cut the video into single signs; tapping the shutter skips the wait.
-   */
-  recordCoachMs: 3_000,
 } as const;
 
 /** navigator.vibrate patterns: every state change also has a visual cue, vibration is the extra channel. */

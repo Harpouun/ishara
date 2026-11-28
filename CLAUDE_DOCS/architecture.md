@@ -222,6 +222,7 @@ Full requirements in `security.md`.
 
 ## Change Log
 - 2026-11-28 19:30 UTC | Recogniser rejects movements that match no vocabulary sign (no hands, or best cosine below score_floor) as removed no_sign | Fatih (fix/ai-open-set-rejection, after Haroun's end-to-end findings)
+- 2026-11-28 17:30 UTC | Pause segmenter places its rest line using the upright frame's aspect: on portrait phones hands never counted as down, so signs were cut every 5 s and messages only at 1024 frames | Haroun (fix/ai-rest-line-aspect), for Fatih's review
 - 2026-11-28 16:55 UTC | Worker image installs EGL and GLES (MediaPipe's tasks library needs them on CPU) and the build fails if MediaPipe's native library cannot load | Haroun (fix/wk-mediapipe-libs)
 - 2026-11-28 16:17 UTC | Deployment: worker runs as Container App `ishara-worker-<stage>` on CPU (no ingress), built and rolled by the deploy workflow, configured by configure.sh | Haroun (feat/infra-configure)
 - 2026-11-28 16:12 UTC | Worker adapted to the timed segmenter and upright frames: capture-time clock, frame rotation passed to ishara, worker no longer subsamples frames | Haroun (feat/wk-plumbing)

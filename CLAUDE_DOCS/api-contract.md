@@ -73,7 +73,7 @@ Produced by the worker for each segment. The only interface between AI and the r
 
 - `uncertain` is true when `confidence` is below the threshold in the model manifest.
 - `alternatives`: top-3 excluding the chosen gloss, sorted by `p`.
-- `removed.reason`: `false_start | repetition | no_sign`.
+- `removed.reason`: `false_start | repetition | no_sign`. `no_sign` covers raised hands too short to be a sign and movements the recogniser rejects as no vocabulary sign (no hand seen, or best score below the manifest's `score_floor`); rejected pieces never appear in `signs`, and `signs[].index` stays 0..n-1. Schema unchanged.
 
 ---
 
@@ -113,6 +113,7 @@ On rejection: retry once with the validation error appended, then return `LLM_FA
 ---
 
 ## Change Log
+- 2026-11-28 19:30 UTC | Documented when the recogniser emits removed no_sign; openapi.json unchanged | Fatih (fix/ai-open-set-rejection, after Haroun's end-to-end findings)
 - 2026-11-28 03:30 UTC | examples.json: sixth context `public` ("Lieu public"); Darija labels use Arabic place names instead of French loanwords. Proposed by Zakaria, approved by Fatih; backend serves it from app/data | Haroun (feat/be-api) |
 - 2026-11-28 00:50 UTC | Added machine-readable contract (contracts/openapi.json, examples.json, validate.py); data-channel envelope {v, type, data}; worker error codes; measured_fps on quality.warning | Fatih review
 - 2026-11-28 00:30 UTC | Contract v1 seeded: added /sessions, /contexts, /tts and the data-channel protocol; /recognize removed (recognition runs in the worker over LiveKit) | Fatih

@@ -29,6 +29,8 @@ export type Voice = "idle" | "loading" | "playing" | "unavailable";
 
 export type Mic =
   | { kind: "idle" }
+  /** Waiting for getUserMedia, which can sit on the browser's permission prompt for a long time. */
+  | { kind: "starting" }
   | { kind: "recording"; startedAt: number }
   | { kind: "processing" }
   | { kind: "failed"; failure: MicFailure }
@@ -56,6 +58,7 @@ export function useConversation(conversation: Conversation, uiLang: Lang, videoR
 
   const linkRef = useRef<WorkerLink | null>(null);
   const recordingRef = useRef<Recording | null>(null);
+  const startingRef = useRef(false);
   const audioRef = useRef<HTMLAudioElement | null>(null);
 
   // Camera, then LiveKit. Re-runs when the person asks to retry the camera.
@@ -250,14 +253,18 @@ export function useConversation(conversation: Conversation, uiLang: Lang, videoR
   }, [speechLang, glossReply]);
 
   const startMic = useCallback(async () => {
-    if (recordingRef.current) return;
+    if (recordingRef.current || startingRef.current) return;
     audioRef.current?.pause();
+    startingRef.current = true;
+    setMic({ kind: "starting" });
     try {
       recordingRef.current = await startRecording(() => void stopMic());
       vibrate("recordingStarted");
       setMic({ kind: "recording", startedAt: Date.now() });
     } catch (error) {
       setMic({ kind: "failed", failure: error instanceof RecorderError ? error.failure : "unknown" });
+    } finally {
+      startingRef.current = false;
     }
   }, [stopMic]);
 

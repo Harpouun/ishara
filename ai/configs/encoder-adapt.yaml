@@ -1,0 +1,7 @@
+# Encoder trained on every non-MoSL landmark dataset plus the MSL glosses that have exactly one clip.
+# MSL glosses with 2+ clips stay unseen so they can measure accuracy (leave-one-clip-out).
+datasets: [ksl, minds, ufop, include50]
+msl_single_clip_glosses: true
+epochs: 23  # chosen on the MSL calibration half: accuracy peaks near epoch 23, then the model over-specialises (ai/reports)
+seed: 0
+vocab: configs/vocab-v1.json  # its signs with 2+ clips are kept in the MSL test half

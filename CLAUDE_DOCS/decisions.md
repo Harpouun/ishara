@@ -32,7 +32,7 @@
 - **Decision:** Build a sliding-window classifier with a "no sign" class, an isolated-sign model with a DTW fallback, and a CTC model for continuous signing. The worker loads whichever the model manifest names.
 - **Why:** Different data regimes favour different models; DTW works with very few examples; CTC handles continuous signing without timing labels.
 - **Alternatives:** One model only.
-- **Status:** Accepted
+- **Status:** Superseded by ADR-011 (2026-11-28)
 
 ### ADR-005: Keypoints include face
 - **Date:** 2026-11-28
@@ -76,7 +76,28 @@
 - **Alternatives:** An older model that accepts `temperature`.
 - **Status:** Proposed (Haroun). Needs Fatih's approval because it changes the LLM rule in `security.md` and `backend/CLAUDE.md`
 
-### ADR-013: Everything on Azure Container Apps in Spain Central
+### ADR-011: One embedding recogniser with sign prototypes, pause segmentation; CTC deferred
+- **Date:** 2026-11-28
+- **Decision:** One encoder (Linear, 3 depthwise Conv1D blocks, 2 Transformer layers, attention pooling, 256-d unit embedding; 1.24M parameters) recognises a sign by cosine similarity to reference clips of each vocabulary sign. The deaf person lowers their hands briefly after each sign; `ishara.segment.PauseSegmenter` cuts there and each piece is recognised as one isolated sign. The exported ONNX has the prototypes built in and outputs one score per sign.
+- **Why:** The public MoSL data has about one clip per sign, so a classifier per sign cannot be trained; an embedding learned from other sign languages plus MoSL reference clips can. Lab results (unseen signs, unseen signers): 20 signs, 3 reference signers, 85% top-1 / 97% top-3 (DTW 64%); MSL test half (leave-one-clip-out), 10 signs, 61% top-1 / 70% top-3 for `isolated-a-0.2`. Separating signs in chained clips of an unseen signer: with a 0.33 s hands-down pause the shipped segmenter found the right number of signs 98% of the time (28% sign error rate); without a pause 47%; sliding windows (77%) and speed minima (over 100%) failed. CTC needs continuous MoSL data that does not exist publicly. Details: `ai/reports/eval-2026-11-28.md`.
+- **Alternatives:** Sliding-window classifier with a "no sign" class (tested, fails without pauses); DTW nearest neighbour (kept as an evaluation baseline, 13 to 30 points worse); CTC (deferred).
+- **Status:** Accepted
+
+### ADR-012: Encoder pre-training on public landmark datasets with signer ids
+- **Date:** 2026-11-28
+- **Decision:** Train the encoder on MediaPipe Holistic landmarks of KSL, MINDS-Libras, LIBRAS-UFOP and INCLUDE-50 (Hugging Face `danielelvs/*_mediapipe`, 34 signers, 193 signs) plus the MSL glosses that have a single clip. MSL glosses with 2+ clips are never trained on; they measure accuracy.
+- **Why:** Variety of signers in training is what makes the embedding transfer to new people (KSL's 20 signers drive most of the gain). These landmarks come from MediaPipe Holistic, the same landmark set as our extractor, and only our columns are downloaded.
+- **Alternatives:** Google ISLR (needs a Kaggle account; not pursued), KArSL (videos on request).
+- **Status:** Accepted. Source licences of the four corpora must be confirmed before any public release (`known-issues.md` #17)
+
+### ADR-013: Clean evaluation split and early stopping
+- **Date:** 2026-11-28
+- **Decision:** MSL glosses with 2+ clips are split once by gloss (`ishara.data.splits`, seed 0) into a calibration half (model selection, confidence threshold) and a test half (reported only); exact duplicate clips are dropped; the demo vocabulary's measurable signs are always in the test half. The encoder trains for 23 epochs instead of 60.
+- **Why:** The first numbers calibrated the threshold on the same clips they reported, which overstated "right when confident" (claimed 75%, measured 73% on a clean half). A validation curve showed overfitting: training accuracy reached 100% while held-out signers stayed near 89%, and MoSL accuracy on the calibration half peaked near epoch 23, then fell from 59% to 52% by epoch 60. On the untouched test half, 23 epochs beat 60 for both seeds tried (top-3 +4 to +7 points, top-1 +2 to +6 points at 10 to 40 signs). Details: `ai/reports/eval-2026-11-28.md` section 4.
+- **Alternatives:** Mirror test-time augmentation (no measurable gain, not shipped); holding out validation signers in the final model (costs about 1,000 training clips; used only to draw the curve).
+- **Status:** Accepted
+
+### ADR-014: Everything on Azure Container Apps in Spain Central
 - **Date:** 2026-11-28
 - **Decision:** The API and the front end both run as Container Apps in one environment in `spaincentral` (`ishara-api-dev|prod`, `ishara-web-dev|prod`). The front end is the Next.js static export served by nginx (`infra/web/`). Images are built with Docker on the GitHub Actions runner, pushed to Azure Container Registry, and pulled with a pull-only ACR token (`ishara-apps`, scope map `ishara-pull`). The subscription does not permit ACR Tasks, so `az acr build` is not available, and the Container Apps environment is an Express environment, which rejects identity-based registry pulls and drops registry entries that no image uses (`infra/azure/deploy-app.sh` sets image and registry together on an app's first deploy). GitHub Actions signs in to Azure with OIDC through a user-assigned managed identity with federated credentials (the university tenant does not allow app registrations). Speech lives in `germanywestcentral`, the nearest allowed region offering it. `infra/azure/provision.sh` creates everything.
 - **Why:** The Azure for Students subscription only allows `spaincentral`, `belgiumcentral`, `germanywestcentral`, `austriaeast` and `italynorth`, and Static Web Apps is offered in none of them. Container Apps with nginx keeps the CSP and Permissions-Policy headers `security.md` requires, scales to zero in dev, and puts both apps next to each other. Spain Central is the allowed region closest to Morocco and also offers Speech. ACR with a managed identity avoids a long-lived registry password that GitHub Container Registry would need for a private repo. OIDC avoids storing an Azure password in GitHub.
@@ -86,7 +107,9 @@
 ---
 
 ## Change Log
-- 2026-11-28 15:10 UTC | ADR-013: images pulled with a pull-only ACR token (Express environment) | Haroun (fix/ci-registry-token)
-- 2026-11-28 05:30 UTC | ADR-013: Container Apps in Spain Central for API and front end, ACR, OIDC | Haroun (feat/be-api)
+- 2026-11-28 15:10 UTC | ADR-014: images pulled with a pull-only ACR token (Express environment) | Haroun (fix/ci-registry-token)
+- 2026-11-28 14:45 UTC | ADR-013 clean split and early stopping; ADR-011 numbers updated to the clean test half | Fatih (feat/ai-recogniser)
+- 2026-11-28 13:30 UTC | ADR-004 superseded by ADR-011 (embedding recogniser, pause segmentation, CTC deferred); ADR-012 pre-training data | Fatih (feat/ai-recogniser, lab evaluation)
+- 2026-11-28 05:30 UTC | ADR-014 (numbered 013 on feat/be-api): Container Apps in Spain Central for API and front end, ACR, OIDC | Haroun (feat/be-api)
 - 2026-11-28 02:10 UTC | ADR-009 (Azure fast transcription), ADR-010 (schema-constrained output instead of temperature 0, proposed) | Haroun (feat/be-api)
 - 2026-11-28 00:30 UTC | ADR-001 to ADR-008 recorded from team decisions | Fatih

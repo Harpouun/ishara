@@ -49,10 +49,11 @@
 1. User opens the app, picks a context (`GET /api/v1/contexts`) and the hearing person's output language.
 2. Browser calls `POST /api/v1/sessions {context, output_lang}`.
 3. API creates LiveKit room `conv-<uuid>`, mints a participant token (TTL 30 min, publish camera, receive data) and dispatches the worker to the room.
-4. API returns `{session_id, livekit_url, token, room, expires_at}`. Browser opens the camera with `frameRate: { ideal: 30 }` (never a hard `min`, which makes the camera fail outright on weak phones), checks the delivered rate, retries at 640x480 if it is under 30, and shows the "device too slow" screen with the phrase grid if it still is. Otherwise it connects and publishes `sign-cam`.
+4. API returns `{session_id, livekit_url, token, room, expires_at}`. Browser opens the camera with `frameRate: { ideal: 30 }` (never a hard `min`), tunes exposure and focus per device, measures the delivered rate after a warm-up, keeps the better of 720p and 480p, and shows the "device too slow" screen with the phrase grid only below 20 fps. Otherwise it connects and publishes `sign-cam`.
 5. Worker joins, subscribes to `sign-cam`, sends `worker.ready` on the data channel. UI shows "ready to sign".
 
 ### B. Deaf to hearing (video in, text + speech out)
+Turn-based on one phone screen: the deaf person presses **Record**, signs, presses **Stop**, confirms the recognised signs, and the screen then switches to the staff member, who reads, listens and replies; after the reply the screen switches back and plays it as sign clips. The front end only accepts `signing.*` and `recognition.*` messages while Record is on (it sends `control.reset` when Record is pressed), so hand movements outside a recording are never read as a message. Several segments signed during one recording are merged into one message. At the start of each conversation, before the record button is available, the front end shows a notice asking for one sign at a time with a short pause after each (an animated sign, pause, sign, pause strip, readable without text) that the person closes with OK, and keeps a small version on screen while recording. **AI:** the recogniser can rely on these pauses to cut signs; tell the front end the pause length the model needs so the notice can match it. *Possible contract addition for AI/back end:* explicit `control.record_start` / `control.record_stop` messages so the worker can close a segment on Stop instead of waiting for hands down.
 1. Worker reads frames (`rtc.VideoStream`) and runs `ishara.features` per frame: pose 33, hands 2x21, face subset, normalised exactly as in training.
 2. Segmenter watches hand height and motion. Hands rise: emits `signing.started`. Hands drop or stay still about 1.5 s: emits `signing.ended` and closes the segment (max 1024 frames, about 34 s).
 3. Recogniser runs on the segment (sliding-window classifier, isolated model + DTW, or CTC, as the model manifest selects) and emits `recognition.final` with the recognition JSON. Optional `recognition.partial` during signing.
@@ -84,8 +85,8 @@ No database. All state is per conversation and in memory.
 | LiveKit room | Participants, tracks | Ends with the conversation or when the token expires (30 min) |
 | Worker memory | Rolling feature buffer for the current segment | Cleared after each segment |
 | Browser state | Confirmed signs, last translation, chosen context | Tab lifetime; never persisted |
-| Azure Blob `clips/` | One MP4 per gloss, `<gloss_id>.mp4`, from the MSL dataset | Static |
-| Azure Blob `models/` | `recogniser-<version>.onnx`, `vocab.json`, `manifest.json` | Versioned; worker loads `MODEL_VERSION` |
+| Azure Blob `clips/` | One MP4 per gloss, `<gloss_id>.mp4`, from the MSL dataset (`python -m ishara.data.clips`: at most 480p, H.264, 25 fps, no audio) | Static |
+| Azure Blob `models/` | `<version>/recogniser-<version>.onnx`, `vocab.json`, `manifest.json`, `holistic_landmarker.task` | Versioned prefix; worker and API load `MODEL_VERSION` |
 | Repo `backend/app/data/` | `contexts.json`, `phrases/<context>.json` | In git |
 
 ---
@@ -94,25 +95,27 @@ No database. All state is per conversation and in memory.
 
 ```
 frame (RGB, 30fps)
-  -> keypoints: pose 33 + left hand 21 + right hand 21 + face subset (ishara.features.FACE_POINTS)
-  -> normalise: centre on shoulder midpoint (pose 11, 12), divide by shoulder width; missing hand = zeros
-  -> per-frame features: positions + velocities (size = ishara.features.FEATURE_DIM)
-  -> segmenter -> segment tensor [T x FEATURE_DIM]
-  -> recogniser:
-       sliding-window classifier with a "no sign" class
-       isolated model A (64 frames, Conv1D + Transformer) with DTW nearest-neighbour fallback
-       CTC model B (up to 1024 frames; vocab 0 = blank, 1 = <fs>, 2+ = signs)
-  -> decode -> recognition JSON (signs, timing, confidence, top-3, removed, pauses)
+  -> ishara.features.extract.HolisticExtractor(rgb, ts_ms, rotation_deg): frame turned upright from its rotation
+       metadata, then pose 0..24 + face subset (27) + left hand 21 + right hand 21
+  -> ishara.segment.PauseSegmenter: wrist above the rest line = signing;
+       0.25 s hands down closes one sign, 1.5 s closes the message (contract segment); durations measured on
+       frame timestamps, so any frame rate from 20 fps up behaves the same
+  -> per sign: ishara.features.model_input -> [64 x FEATURE_DIM (716)] + mask
+       (centred on the shoulder midpoint, scaled by shoulder width, hands also wrist-centred,
+        missing hand = zeros + flag, positions + velocities; long signs resampled to 64 frames)
+  -> recogniser-<version>.onnx: encoder -> 256-d embedding -> cosine to each sign's MSL reference clips
+  -> ishara.recognise: softmax (T=0.1) -> confidence, top-3 alternatives, uncertain below the manifest threshold
+  -> recognition.partial after each sign, recognition.final after the message (contract recognition JSON)
 ```
 
 - Training data and the server pass through the same `ishara.features` code. The MSL dataset's own .npy keypoints are not used directly: they lack face points and come from a different extractor. Features are re-extracted from the source videos.
-- Models export to ONNX with fixed input shapes, plus `vocab.json` and `manifest.json` (model type, input shape, feature version, held-out metrics). The worker refuses a model whose feature version differs from the installed `ishara` package.
+- Models export to ONNX with fixed input shapes, plus `vocab.json` (API shape: 0 blank, 1 false start, signs from 2) and `manifest.json` (model type, input shape, feature version, confidence threshold, held-out metrics, credits). `ishara.recognise.Recogniser` refuses a model whose feature version or feature size differs from the installed `ishara` package. See ADR-011.
 
 ---
 
 ## Deployment
 
-Everything runs in resource group `ishara-rg`, region `spaincentral` (ADR-013). `infra/azure/provision.sh` creates it.
+Everything runs in resource group `ishara-rg`, region `spaincentral` (ADR-014). `infra/azure/provision.sh` creates it.
 
 | Component | Target | Deployed from |
 |---|---|---|
@@ -121,7 +124,7 @@ Everything runs in resource group `ishara-rg`, region `spaincentral` (ADR-013). 
 | Images | Azure Container Registry `isharaacr<suffix>`, built with Docker on the Actions runner without attestations (ACR Tasks are not permitted on Azure for Students), pulled with the pull-only token `ishara-apps` (the Express environment rejects identity pulls) | Tagged with the commit SHA |
 | Worker | Not deployed yet. Docker image; GPU host chosen by Fatih. CPU locally until then | |
 | LiveKit | LiveKit Cloud, one project per environment | Manual config |
-| Clips, models | Storage `isharastore<suffix>`: `clips/<gloss_id>.mp4`, `models/<version>/vocab.json` (public read) | Uploaded by `ai/` scripts; never by CI on pull requests |
+| Clips, models | Storage `isharastore<suffix>`: `clips/<gloss_id>.mp4`, `models/<version>/vocab.json` (public read) | `python -m ishara.deploy` by the AI lead; never by CI on pull requests |
 | Speech | Cognitive Services `ishara-speech` (F0) in `germanywestcentral`: Speech is not offered in Spain Central | Key stored as Container Apps secret `azure-speech-key` |
 
 **Pipeline** (`.github/workflows/`):
@@ -130,6 +133,7 @@ Everything runs in resource group `ishara-rg`, region `spaincentral` (ADR-013). 
 - `release-model` (manual) points an API environment at `models/<version>/` by setting `MODEL_VERSION` and `VOCAB_URL`, then waits for `/health` to report the version. No code change or rebuild.
 
 Provider keys live only as Container Apps secrets. `dev` may mock providers that have no key yet (`MOCK_PROVIDERS`); `prod` refuses to start with any mock.
+
 ---
 
 ## API implementation (`backend/`)
@@ -181,9 +185,14 @@ Full requirements in `security.md`.
 
 ## Change Log
 - 2026-11-28 15:10 UTC | Images pulled with a pull-only ACR token; deploy-app.sh handles an app's first switch to the registry | Haroun (fix/ci-registry-token)
+- 2026-11-28 15:10 UTC | Segmenter thresholds in seconds; frames turned upright before detection | Fatih (feat/ai-recogniser, worker questions from Haroun)
+- 2026-11-28 13:46 UTC | Front end: sign-pause rhythm notice at the start of each conversation (OK to continue), reminder while recording | Zakaria
+- 2026-11-28 13:45 UTC | Blob layout for model folders and clips; deploy script | Fatih (feat/ai-recogniser)
+- 2026-11-28 13:30 UTC | Recognition pipeline replaced with the implemented one: pause segmenter + embedding recogniser with prototypes (ADR-011) | Fatih (feat/ai-recogniser)
 - 2026-11-28 05:30 UTC | Deployment section rewritten for Container Apps in Spain Central, ACR and the three workflows | Haroun (feat/be-api)
 - 2026-11-28 04:00 UTC | Mock mode can be enabled per provider | Haroun (feat/be-api)
 - 2026-11-28 03:05 UTC | LLM calls run inside one overall time budget | Haroun (feat/be-api)
+- 2026-11-28 02:45 UTC | Front end: turn-based Record/Stop flow, camera floor 20 fps measured, public place context | Zakaria
 - 2026-11-28 02:10 UTC | Added the API implementation section (modules, mock mode, vocab.json shape, LiveKit room and grant policy, LLM request format, ASR and TTS behaviour) | Haroun (feat/be-api)
 - 2026-11-28 00:50 UTC | Camera start: ideal 30 fps + measured check instead of hard min | Fatih review
 - 2026-11-28 00:30 UTC | Initial architecture seeded from team brief (server-side recognition via LiveKit, Azure hosting) | Fatih

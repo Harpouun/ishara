@@ -1,0 +1,5 @@
+# Encoder for the segmentation and unseen-signer evaluation on MINDS-Libras: MINDS is left out of training.
+datasets: [ksl, ufop, include50]
+msl_single_clip_glosses: false
+epochs: 60
+seed: 0

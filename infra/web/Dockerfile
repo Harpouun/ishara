@@ -1,5 +1,5 @@
 # Front end image: the Next.js static export served by nginx on Azure Container Apps.
-# Azure Static Web Apps is not offered in the subscription's allowed regions (ADR-013).
+# Azure Static Web Apps is not offered in the subscription's allowed regions (ADR-014).
 # Build from the repo root:
 #   docker build -f infra/web/Dockerfile --build-arg NEXT_PUBLIC_API_URL=https://... .
 FROM node:22-alpine AS build

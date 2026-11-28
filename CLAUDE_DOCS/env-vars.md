@@ -18,7 +18,7 @@
 | Name | Required | Secret | Notes |
 |---|---|---|---|
 | `APP_ENV` | yes | no | `local`, `dev`, `prod`. `/docs` is served everywhere except `prod` |
-| `MOCK_PROVIDERS` | no | no | `1` serves `contracts/examples.json` instead of calling LiveKit, the LLM, Azure Speech or ElevenLabs. Only accepted with `APP_ENV=local` |
+| `MOCK_PROVIDERS` | no | no | `1` mocks every provider from `contracts/examples.json`; a comma list of `livekit`, `llm`, `stt`, `tts` mocks only those and calls the others for real (e.g. `livekit,llm,tts` to test Azure Speech alone). Only accepted with `APP_ENV=local` |
 | `CORS_ORIGINS` | yes | no | Comma-separated exact origins; a wildcard is rejected at startup |
 | `TRUSTED_PROXY_HOPS` | no | no | Proxies in front of the API that append to `X-Forwarded-For`. `1` on Azure Container Apps, `0` (default) locally. Rate limits key on the address this many hops from the right |
 | `MODEL_VERSION` | no | no | Reported by `GET /health`; same value as the worker's |
@@ -44,7 +44,7 @@
 | `LOG_LEVEL` | no | no | `INFO` default |
 | `CONTRACTS_DIR` | no | no | Where mock mode reads `examples.json`. Defaults to the repo's `contracts/`; the Docker image sets `/srv/contracts` |
 
-Provider variables (LiveKit, Anthropic, ElevenLabs, Azure, `CLIPS_BASE_URL`, `VOCAB_URL`) are required only when `MOCK_PROVIDERS` is off; startup names any that are missing.
+Provider variables are required only for providers that are not mocked: `livekit` needs the `LIVEKIT_*` values, `llm` needs `ANTHROPIC_API_KEY`, `CLIPS_BASE_URL` and `VOCAB_URL`, `stt` needs `AZURE_SPEECH_*`, `tts` needs the `ELEVENLABS_*` values. Startup names any that are missing.
 
 ## worker/
 
@@ -78,6 +78,8 @@ Provider variables (LiveKit, Anthropic, ElevenLabs, Azure, `CLIPS_BASE_URL`, `VO
 ---
 
 ## Change Log
+- 2026-11-28 04:00 UTC | Required variables listed per provider | Haroun (feat/be-api)
+- 2026-11-28 04:00 UTC | MOCK_PROVIDERS accepts a per-provider list | Haroun (feat/be-api)
 - 2026-11-28 03:05 UTC | Added LLM_TIMEOUT_S and LLM_BUDGET_S | Haroun (feat/be-api)
 - 2026-11-28 02:10 UTC | Backend implemented: added MOCK_PROVIDERS, TRUSTED_PROXY_HOPS, MODEL_VERSION, LLM_EFFORT, CONTRACTS_DIR; documented startup checks | Haroun (feat/be-api)
 - 2026-11-28 00:30 UTC | Initial variable list from architecture | Fatih

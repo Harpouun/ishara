@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from datetime import timedelta
+from enum import StrEnum
 from functools import lru_cache
 from pathlib import Path
 from typing import Annotated, Literal
@@ -48,11 +49,23 @@ ELEVENLABS_BASE_URL = "https://api.elevenlabs.io"
 ELEVENLABS_OUTPUT_FORMAT = "mp3_44100_128"
 
 
+class Provider(StrEnum):
+    livekit = "livekit"
+    llm = "llm"
+    stt = "stt"
+    tts = "tts"
+
+
+MOCK_ALL = frozenset(Provider)
+
+
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
 
     app_env: Literal["local", "dev", "prod"]
-    mock_providers: bool = False
+    # "1" mocks every provider, "0" none, or a comma list such as "livekit,llm,tts" mocks those
+    # and calls the rest for real, so each provider can be tested as soon as its key exists.
+    mock_providers: Annotated[frozenset[Provider], NoDecode] = frozenset()
     cors_origins: Annotated[list[str], NoDecode]
     log_level: Literal["DEBUG", "INFO", "WARNING", "ERROR"] = "INFO"
     # Reverse proxies in front of the API that append to X-Forwarded-For (1 behind Azure
@@ -100,6 +113,20 @@ class Settings(BaseSettings):
     rate_limit_tts: str = "30/minute"
     rate_limit_get: str = "120/minute"
 
+    @field_validator("mock_providers", mode="before")
+    @classmethod
+    def _parse_mocks(cls, value: object) -> object:
+        if isinstance(value, bool):
+            return MOCK_ALL if value else frozenset()
+        if isinstance(value, str):
+            text = value.strip().lower()
+            if text in ("1", "true", "all"):
+                return MOCK_ALL
+            if text in ("", "0", "false", "none"):
+                return frozenset()
+            return frozenset(part.strip() for part in text.split(",") if part.strip())
+        return value
+
     @field_validator("cors_origins", mode="before")
     @classmethod
     def _split_origins(cls, value: object) -> object:
@@ -118,33 +145,45 @@ class Settings(BaseSettings):
 
     @model_validator(mode="after")
     def _check_mode(self) -> Settings:
-        if self.mock_providers:
-            if self.app_env != "local":
-                raise ValueError("MOCK_PROVIDERS=1 is only allowed with APP_ENV=local")
-            return self
-        required = {
-            "LIVEKIT_URL": self.livekit_url,
-            "LIVEKIT_API_KEY": self.livekit_api_key,
-            "LIVEKIT_API_SECRET": self.livekit_api_secret,
-            "LIVEKIT_AGENT_NAME": self.livekit_agent_name,
-            "ANTHROPIC_API_KEY": self.anthropic_api_key,
-            "ELEVENLABS_API_KEY": self.elevenlabs_api_key,
-            "ELEVENLABS_VOICE_DARIJA": self.elevenlabs_voice_darija,
-            "ELEVENLABS_VOICE_ARABIC": self.elevenlabs_voice_arabic,
-            "ELEVENLABS_VOICE_FRENCH": self.elevenlabs_voice_french,
-            "AZURE_SPEECH_KEY": self.azure_speech_key,
-            "AZURE_SPEECH_REGION": self.azure_speech_region,
-            "CLIPS_BASE_URL": self.clips_base_url,
-            "VOCAB_URL": self.vocab_url,
-        }
+        if self.mock_providers and self.app_env != "local":
+            raise ValueError("MOCK_PROVIDERS is only allowed with APP_ENV=local")
+        required: dict[str, object] = {}
+        if self.is_real(Provider.livekit):
+            required |= {
+                "LIVEKIT_URL": self.livekit_url,
+                "LIVEKIT_API_KEY": self.livekit_api_key,
+                "LIVEKIT_API_SECRET": self.livekit_api_secret,
+                "LIVEKIT_AGENT_NAME": self.livekit_agent_name,
+            }
+        if self.is_real(Provider.llm):
+            required |= {
+                "ANTHROPIC_API_KEY": self.anthropic_api_key,
+                "CLIPS_BASE_URL": self.clips_base_url,
+                "VOCAB_URL": self.vocab_url,
+            }
+        if self.is_real(Provider.stt):
+            required |= {
+                "AZURE_SPEECH_KEY": self.azure_speech_key,
+                "AZURE_SPEECH_REGION": self.azure_speech_region,
+            }
+        if self.is_real(Provider.tts):
+            required |= {
+                "ELEVENLABS_API_KEY": self.elevenlabs_api_key,
+                "ELEVENLABS_VOICE_DARIJA": self.elevenlabs_voice_darija,
+                "ELEVENLABS_VOICE_ARABIC": self.elevenlabs_voice_arabic,
+                "ELEVENLABS_VOICE_FRENCH": self.elevenlabs_voice_french,
+            }
         missing = sorted(name for name, value in required.items() if not value)
         if missing:
             raise ValueError(f"missing settings for real providers: {', '.join(missing)}")
-        if not str(self.livekit_url).startswith("wss://"):
+        if self.is_real(Provider.livekit) and not str(self.livekit_url).startswith("wss://"):
             raise ValueError("LIVEKIT_URL must start with wss://")
         if self.clips_base_url is not None and self.clips_base_url.scheme != "https":
             raise ValueError("CLIPS_BASE_URL must be https")
         return self
+
+    def is_real(self, provider: Provider) -> bool:
+        return provider not in self.mock_providers
 
     @property
     def docs_enabled(self) -> bool:

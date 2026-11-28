@@ -52,3 +52,31 @@ def test_real_mode_refuses_to_start_without_vocabulary() -> None:
     respx.get(VOCAB_URL).mock(side_effect=httpx.ConnectError("unreachable"))
     with pytest.raises(httpx.ConnectError), TestClient(create_app(real_settings())):
         pass
+
+
+STT_URL = "https://westeurope.api.cognitive.microsoft.com/speechtotext/transcriptions:transcribe"
+
+
+@respx.mock
+def test_real_azure_with_other_providers_mocked() -> None:
+    respx.post(STT_URL).respond(
+        json={
+            "durationMilliseconds": 2000,
+            "combinedPhrases": [{"text": "Bonjour"}],
+            "phrases": [{"text": "Bonjour", "confidence": 0.93, "durationMilliseconds": 2000}],
+        }
+    )
+    settings = make_settings(
+        mock_providers="livekit,llm,tts", azure_speech_key="az", azure_speech_region="westeurope"
+    )
+    with TestClient(create_app(settings)) as client:
+        response = client.post(
+            "/api/v1/asr",
+            files={"audio": ("clip", b"OggS" + bytes(100), "audio/ogg")},
+            data={"lang": "fr-FR"},
+        )
+        session = client.post(
+            "/api/v1/sessions", json={"context": "pharmacy", "output_lang": "french"}
+        )
+    assert response.json() == {"text": "Bonjour", "lang": "fr-FR", "confidence": 0.93}
+    assert session.status_code == 201

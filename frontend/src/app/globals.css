@@ -160,7 +160,3 @@
   background-color: var(--color-paper);
 }
 
-/* The hearing half faces the other person across the counter. */
-.face-away {
-  transform: rotate(180deg);
-}

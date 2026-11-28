@@ -88,6 +88,17 @@ export function HearingPanel({ model }: { model: ConversationModel }) {
           <Notice kind="alert" className="shake text-xl">
             {t.errors[mic.error.code]}
             {mic.error.requestId && <span className="block text-sm text-ink-soft">{t.errors.requestId(mic.error.requestId)}</span>}
+            {/* Speech the service cannot transcribe (Darija on some setups): one tap to type the reply instead. */}
+            {mic.error.code === "ASR_FAILED" && !typing && (
+              <button
+                type="button"
+                onClick={() => setTyping(true)}
+                className="mt-3 flex min-h-12 items-center gap-2 rounded-full bg-ink px-5 text-lg font-semibold text-paper transition-transform active:scale-95"
+              >
+                <Keyboard aria-hidden className="size-5" />
+                {t.hearing.typeInstead}
+              </button>
+            )}
           </Notice>
         )}
         <div ref={endRef} />

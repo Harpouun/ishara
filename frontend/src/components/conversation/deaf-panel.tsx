@@ -28,6 +28,7 @@ import type { ConversationModel } from "./use-conversation";
 const BLOCKED = new Set<DeafPhase["kind"]>(["camera_failed", "connect_failed", "model_unavailable", "lost"]);
 // "reading" is not here: after Stop the sheet rises at once with the signs read so far.
 const BUSY = new Set<DeafPhase["kind"]>(["camera", "connecting", "waiting_worker"]);
+const OWN_MESSAGE = new Set<DeafPhase["kind"]>(["recording", "reading", "review", "sending", "sent"]);
 
 export function DeafPanel({
   model,
@@ -51,7 +52,9 @@ export function DeafPanel({
   const readingSheet = phase.kind === "reading";
   // A translated message stays on the deaf screen until the hand-over, so they see what was said for them.
   const translated = phase.kind === "sent" && phase.signs.length > 0;
-  const showingReply = reply !== null && reply.status !== "glossing" && CAN_RECORD.has(phase.kind);
+  // A staff reply is always shown, even before the worker is ready or with a failed camera; only the
+  // deaf person's own message in progress (recording to sending) takes priority.
+  const showingReply = reply !== null && reply.status !== "glossing" && !OWN_MESSAGE.has(phase.kind);
   const sheetOpen = phrasesOpen || reviewing || readingSheet || translated || showingReply;
   const blocked = BLOCKED.has(basePhase.kind);
   const recording = phase.kind === "recording";
@@ -112,7 +115,7 @@ export function DeafPanel({
         )}
       </AnimatePresence>
 
-      {BUSY.has(phase.kind) && !coachOpen && (
+      {BUSY.has(phase.kind) && !coachOpen && !sheetOpen && (
         <div className="absolute inset-0 grid place-items-center">
           <GlassPill icon={<LoaderCircle className="size-6 animate-spin motion-reduce:animate-none" />} label={statusLabel(phase, t)} shimmer />
         </div>

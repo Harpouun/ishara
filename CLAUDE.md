@@ -230,6 +230,7 @@ Read before working on the relevant area:
 - `CLAUDE_DOCS/decisions.md`: why each technical choice was made
 - `CLAUDE_DOCS/git-workflow.md`: branches, commits, PRs, releases, branch protection
 - `CLAUDE_DOCS/env-vars.md`: every environment variable per app
+- `CLAUDE_DOCS/llm-integration.md`: what the API sends the LLM, what it checks, and what prompts and `vocab.json` must provide
 
 Each folder also has its own `CLAUDE.md` with area-specific rules; it adds to this file and never overrides it.
 

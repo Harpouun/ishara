@@ -77,9 +77,18 @@ Provider variables are required only for providers that are not mocked: `livekit
 
 The front end's `NEXT_PUBLIC_*` values are build arguments set by the `deploy` workflow from these variables. API settings in Azure are Container Apps environment variables; secrets are Container Apps secrets referenced with `secretref:`.
 
+**Setting them:** `infra/azure/configure.sh` writes every API and worker variable above for one environment from the provider values given to it as environment variables, so nobody types `az` commands:
+
+```bash
+STAGE=dev LIVEKIT_URL=wss://<project>.livekit.cloud LIVEKIT_API_KEY=... LIVEKIT_API_SECRET=...   ELEVENLABS_API_KEY=... ELEVENLABS_VOICE_DARIJA=... ELEVENLABS_VOICE_ARABIC=... ELEVENLABS_VOICE_FRENCH=...   MODEL_VERSION=<version> infra/azure/configure.sh        # DRY_RUN=1 first to see the plan, secrets masked
+```
+
+Each provider group is optional on `dev`; `MOCK_PROVIDERS` is computed from what is still missing (a provider set by an earlier run stays real), and `llm` is real only once `MODEL_VERSION` points at an uploaded `vocab.json`. `prod` is refused unless LiveKit, ElevenLabs and `MODEL_VERSION` are all given. Keys become the Container Apps secrets `livekit-api-key`, `livekit-api-secret` and `elevenlabs-api-key`; `anthropic-api-key` and `azure-speech-key` must already exist.
+
 ---
 
 ## Change Log
+- 2026-11-28 14:30 UTC | infra/azure/configure.sh sets API and worker variables per environment | Haroun (feat/infra-configure)
 - 2026-11-28 05:30 UTC | CI section: OIDC secrets and deploy variables; Static Web Apps token removed (ADR-013) | Haroun (feat/be-api)
 - 2026-11-28 04:00 UTC | Required variables listed per provider | Haroun (feat/be-api)
 - 2026-11-28 04:00 UTC | MOCK_PROVIDERS accepts a per-provider list | Haroun (feat/be-api)

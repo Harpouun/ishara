@@ -140,7 +140,7 @@ app/data/            contexts.json, phrases/<context>.json
 ```
 
 - **Providers** sit behind `SessionProvider`, `LLMProvider`, `Translator`, `Glosser`, `STTProvider` and `TTSProvider`. `services/container.py` builds the real set or the mock set once at startup and closes the clients on shutdown.
-- **Mock mode** (`APP_ENV=local`, `MOCK_PROVIDERS=1`) answers from `contracts/examples.json`. `/tts` returns a short silent MP3 and `/sessions` refreshes `expires_at`. Contexts and phrases always come from `app/data/`. Request validation runs in both modes.
+- **Mock mode** (`APP_ENV=local`, `MOCK_PROVIDERS=1`, or a list such as `livekit,llm,tts` to mock only some providers) answers from `contracts/examples.json`. `/tts` returns a short silent MP3 and `/sessions` refreshes `expires_at`. Contexts and phrases always come from `app/data/`. Request validation runs in both modes.
 - **Startup** fetches `vocab.json` from `VOCAB_URL` and fails if it cannot. Expected shape: a JSON array of `{"index", "gloss_id", "gloss"}` with indices `0..n-1` in order. Entries 0 and 1 (blank, false start) are never valid output.
 - **`/sessions`** creates room `conv-<uuid4>` (at most 2 participants, the counter device and the worker; empty timeout 300 s). It dispatches `LIVEKIT_AGENT_NAME` with metadata `{"context"}`, then mints the browser token: TTL 30 min, join that room only, publish camera and microphone, publish data, no subscribe, no admin, list, create or record grants. If dispatch fails the room is deleted and the client gets `LIVEKIT_FAILED`.
 - **LLM requests** (`services/llm.py`). The system prompt is `app/prompts/<name>.md` and holds no request data. The first user turn starts with an optional trusted reference block (the vocabulary for `/gloss`, prompt-cached), followed by the request data in tags:
@@ -170,6 +170,7 @@ Full requirements in `security.md`.
 ---
 
 ## Change Log
+- 2026-11-28 04:00 UTC | Mock mode can be enabled per provider | Haroun (feat/be-api)
 - 2026-11-28 03:05 UTC | LLM calls run inside one overall time budget | Haroun (feat/be-api)
 - 2026-11-28 02:10 UTC | Added the API implementation section (modules, mock mode, vocab.json shape, LiveKit room and grant policy, LLM request format, ASR and TTS behaviour) | Haroun (feat/be-api)
 - 2026-11-28 00:50 UTC | Camera start: ideal 30 fps + measured check instead of hard min | Fatih review

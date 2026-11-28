@@ -19,6 +19,8 @@ export const metadata: Metadata = {
   icons: { icon: "/icon.svg", apple: "/icon-192.png" },
   robots: { index: false, follow: false },
   referrer: "no-referrer",
+  // The app translates on purpose; browser auto-translation would rewrite signs and messages (and mangles Darija).
+  other: { google: "notranslate" },
 };
 
 export const viewport: Viewport = {
@@ -31,7 +33,7 @@ export const viewport: Viewport = {
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     // Darija is the default screen language; the app state updates lang and dir when it changes.
-    <html lang="ar-MA" dir="rtl" className={readex.variable}>
+    <html lang="ar-MA" dir="rtl" translate="no" className={`notranslate ${readex.variable}`}>
       <body>
         <AppStateProvider>
           <div className="app-shell">{children}</div>

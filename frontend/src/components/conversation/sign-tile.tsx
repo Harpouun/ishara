@@ -61,7 +61,7 @@ export function SignTile({
           "relative grid place-items-center overflow-hidden bg-ink-raised text-paper transition-transform duration-200 ease-[var(--ease-standard)]",
           // Scales with the screen so three signs always fit side by side, up to 112 px.
           size === "md" ? "size-[min(26vw,7rem)] rounded-[20px]" : "size-16 rounded-2xl",
-          playing && "scale-[1.06] shadow-[0_0_0_3px_var(--color-paper),0_0_0_6px_var(--color-ink)]",
+          playing && "scale-[1.06] shadow-[0_0_0_4px_var(--color-surface),0_10px_24px_rgb(14_14_17/0.28)]",
           !playing && ring === "doubt" && "shadow-[0_0_0_3px_var(--color-paper),0_0_0_6px_var(--color-ink)]",
           !playing && ring === "picked" && "shadow-[0_0_0_3px_var(--color-paper),0_0_0_6px_var(--color-signal)]",
         )}

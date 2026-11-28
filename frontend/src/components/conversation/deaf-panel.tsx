@@ -49,6 +49,8 @@ export function DeafPanel({
   const sheetOpen = phrasesOpen || reviewing || showingReply;
   const blocked = BLOCKED.has(basePhase.kind);
   const recording = phase.kind === "recording";
+  // Pulse rings invite a first-time user to the shutter, then stay out of the way.
+  const [hasRecorded, setHasRecorded] = useState(false);
 
   return (
     <div className="relative h-full min-h-0 overflow-hidden bg-ink text-white">
@@ -95,8 +97,16 @@ export function DeafPanel({
               recording={recording}
               disabled={!recording && !CAN_RECORD.has(phase.kind)}
               startedAt={recording ? phase.startedAt : null}
+              invite={!hasRecorded}
               label={recording ? t.signing.stop : t.signing.record}
-              onClick={recording ? actions.recordStop : actions.recordStart}
+              onClick={
+                recording
+                  ? actions.recordStop
+                  : () => {
+                      setHasRecorded(true);
+                      actions.recordStart();
+                    }
+              }
             />
             <span />
           </div>
@@ -107,7 +117,6 @@ export function DeafPanel({
         {sheetOpen && (
           <Sheet
             key="sheet"
-            tall={reviewing}
             // The review cannot be swiped away: that would silently discard the signs. It has its own answers.
             onDismiss={phrasesOpen ? () => setPhrasesOpen(false) : showingReply ? actions.dismissReply : undefined}
           >
@@ -153,12 +162,14 @@ function Shutter({
   recording,
   disabled,
   startedAt,
+  invite,
   label,
   onClick,
 }: {
   recording: boolean;
   disabled: boolean;
   startedAt: number | null;
+  invite: boolean;
   label: string;
   onClick(): void;
 }) {
@@ -166,7 +177,7 @@ function Shutter({
   return (
     <button type="button" onClick={onClick} disabled={disabled} className="group flex flex-col items-center gap-2 disabled:opacity-40">
       <span aria-hidden className="relative grid size-[92px] place-items-center rounded-full ring-[5px] ring-white transition-transform duration-150 ease-out group-active:scale-95">
-        {!recording && !disabled && (
+        {invite && !recording && !disabled && (
           // Pulse rings: the one action on this screen calls the eye, without a word.
           <>
             <span className="pulse-ring absolute inset-0 rounded-full ring-2 ring-white/70" />
@@ -276,7 +287,7 @@ function SentBurst({ text }: { text: string }) {
 }
 
 /** A bottom sheet over the dimmed camera, the way iOS presents a task without leaving the screen. */
-function Sheet({ children, onDismiss, tall = false }: { children: ReactNode; onDismiss?: () => void; tall?: boolean }) {
+function Sheet({ children, onDismiss }: { children: ReactNode; onDismiss?: () => void }) {
   return (
     <>
       <motion.span aria-hidden initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={onDismiss} className="absolute inset-0 bg-black/45" />
@@ -292,7 +303,7 @@ function Sheet({ children, onDismiss, tall = false }: { children: ReactNode; onD
         onDragEnd={(_, info) => {
           if (onDismiss && (info.offset.y > 120 || info.velocity.y > 500)) onDismiss();
         }}
-        className={cn("absolute inset-x-0 bottom-0 flex max-h-[84%] flex-col rounded-t-[28px] bg-paper text-ink shadow-dock", tall && "min-h-[56%]")}
+        className="absolute inset-x-0 bottom-0 flex max-h-[84%] flex-col rounded-t-[28px] bg-paper text-ink shadow-dock"
       >
         {onDismiss ? <span aria-hidden className="mx-auto mt-2.5 h-1.5 w-11 shrink-0 rounded-full bg-paper-line" /> : <span aria-hidden className="h-3 shrink-0" />}
         <div tabIndex={0} className="min-h-0 overflow-y-auto px-5 pt-4 pb-[max(1.25rem,env(safe-area-inset-bottom))]">
@@ -354,7 +365,7 @@ function Review({ phase, model }: { phase: Extract<DeafPhase, { kind: "review" |
   // While a sign's alternatives are open, the person is choosing, not sending: the actions step aside.
   const [choosing, setChoosing] = useState(false);
   return (
-    <section aria-label={t.signing.reviewTitle} className="flex min-h-full flex-col gap-5">
+    <section aria-label={t.signing.reviewTitle} className="flex flex-col gap-5">
       <ChipBar
         recognition={phase.recognition}
         picks={phase.picks}
@@ -367,7 +378,7 @@ function Review({ phase, model }: { phase: Extract<DeafPhase, { kind: "review" |
           {t.errors.NETWORK}
         </Notice>
       )}
-      <div hidden={choosing} className="mt-auto flex items-start justify-center gap-12 pt-1">
+      <div hidden={choosing} className="flex items-start justify-center gap-12 pt-1">
         <IconButton icon={<RotateCcw className="size-9" strokeWidth={2.5} />} label={t.signing.redo} onClick={model.actions.redo} size="lg" disabled={sending} />
         <IconButton
           icon={sending ? <LoaderCircle className="size-10 animate-spin motion-reduce:animate-none" /> : <Check className="size-11" strokeWidth={3} />}

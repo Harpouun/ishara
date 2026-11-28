@@ -1,0 +1,306 @@
+"use client";
+
+import { useCallback, useEffect, useReducer, useRef, useState, type RefObject } from "react";
+import {
+  api,
+  asApiError,
+  type ApiError,
+  type GlossResponse,
+  type OutputLang,
+  type Phrase,
+  type SpeechLang,
+} from "@/lib/api";
+import { vibrate } from "@/lib/feedback";
+import { LANG_META, type Lang } from "@/lib/i18n/languages";
+import type { MicFailure } from "@/lib/i18n/messages";
+import { createWorkerLink, type WorkerLink } from "@/lib/livekit/link";
+import { startCamera, stopStream } from "@/lib/media/camera";
+import { RecorderError, startRecording, type Recording } from "@/lib/media/recorder";
+import { LIMITS, TIMING } from "@/lib/settings";
+import type { Conversation } from "@/lib/state/app-state";
+import { confirmedRecognition, deafReducer, initialDeafState } from "./deaf-state";
+
+export type HearingMessage =
+  | { kind: "translation"; text: string; uncertain: string[] }
+  | { kind: "glosses"; glosses: string[] }
+  | { kind: "phrase"; text: string };
+
+export type Voice = "idle" | "loading" | "playing" | "unavailable";
+
+export type Mic =
+  | { kind: "idle" }
+  | { kind: "recording"; startedAt: number }
+  | { kind: "processing" }
+  | { kind: "failed"; failure: MicFailure }
+  | { kind: "api_failed"; error: ApiError };
+
+export interface Reply {
+  transcript: string;
+  status: "glossing" | "ready" | "failed";
+  gloss: GlossResponse | null;
+}
+
+export type Phrases = { kind: "loading" } | { kind: "ready"; phrases: Phrase[] } | { kind: "failed" };
+
+export function useConversation(conversation: Conversation, uiLang: Lang, videoRef: RefObject<HTMLVideoElement | null>) {
+  const { session, context, outputLang } = conversation;
+  const [deaf, dispatch] = useReducer(deafReducer, initialDeafState);
+  const [message, setMessage] = useState<HearingMessage | null>(null);
+  const [voice, setVoice] = useState<Voice>("idle");
+  const [mic, setMic] = useState<Mic>({ kind: "idle" });
+  const [reply, setReply] = useState<Reply | null>(null);
+  const [phrases, setPhrases] = useState<Phrases>({ kind: "loading" });
+  const [expired, setExpired] = useState(false);
+  const [speechLang, setSpeechLang] = useState<SpeechLang>(LANG_META[outputLang].speech);
+  const [cameraAttempt, setCameraAttempt] = useState(0);
+
+  const linkRef = useRef<WorkerLink | null>(null);
+  const recordingRef = useRef<Recording | null>(null);
+  const audioRef = useRef<HTMLAudioElement | null>(null);
+
+  // Camera, then LiveKit. Re-runs when the person asks to retry the camera.
+  useEffect(() => {
+    let cancelled = false;
+    let stream: MediaStream | null = null;
+    const link = createWorkerLink(session, {
+      onMessage(m) {
+        if (m.type === "signing.started") vibrate("signingStarted");
+        if (m.type === "signing.ended") vibrate("signingEnded");
+        if (m.type === "recognition.final") vibrate("messageArrived");
+        dispatch({ type: "worker", message: m });
+      },
+      onLost: () => dispatch({ type: "lost" }),
+    });
+    linkRef.current = link;
+
+    const attach = async (s: MediaStream) => {
+      const video = videoRef.current;
+      if (!video) throw new Error("camera preview is not mounted");
+      video.srcObject = s;
+      await video.play().catch(() => undefined);
+      return video;
+    };
+
+    (async () => {
+      const result = await startCamera(attach);
+      if (cancelled) {
+        if (result.ok) stopStream(result.stream);
+        return;
+      }
+      if (!result.ok) {
+        dispatch({ type: "camera_failed", failure: result.failure, fps: result.fps });
+        return;
+      }
+      stream = result.stream;
+      dispatch({ type: "camera_ok" });
+      try {
+        await link.connect(stream);
+        if (!cancelled) dispatch({ type: "connected" });
+      } catch {
+        if (!cancelled) dispatch({ type: "connect_failed" });
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+      void link.close();
+      stopStream(stream);
+      linkRef.current = null;
+    };
+  }, [session, cameraAttempt, videoRef]);
+
+  // The token's lifetime is the conversation's lifetime.
+  useEffect(() => {
+    const ms = new Date(session.expires_at).getTime() - Date.now();
+    if (!Number.isFinite(ms)) return;
+    const id = setTimeout(() => setExpired(true), Math.max(0, ms));
+    return () => clearTimeout(id);
+  }, [session.expires_at]);
+
+  // Phrases are kept in memory for the whole conversation, so they survive the network going away.
+  const [phrasesAttempt, setPhrasesAttempt] = useState(0);
+  useEffect(() => {
+    let live = true;
+    api
+      .phrases(context.id)
+      .then((list) => live && setPhrases({ kind: "ready", phrases: list }))
+      .catch(() => live && setPhrases({ kind: "failed" }));
+    return () => {
+      live = false;
+    };
+  }, [context.id, phrasesAttempt]);
+  const loadPhrases = useCallback(() => {
+    setPhrases({ kind: "loading" });
+    setPhrasesAttempt((n) => n + 1);
+  }, []);
+
+  useEffect(() => {
+    if (deaf.phase.kind !== "sent") return;
+    const id = setTimeout(() => dispatch({ type: "sent_shown" }), TIMING.sentConfirmationMs);
+    return () => clearTimeout(id);
+  }, [deaf.phase]);
+
+  // Release the microphone and stop any audio when the conversation screen goes away.
+  useEffect(
+    () => () => {
+      recordingRef.current?.cancel();
+      audioRef.current?.pause();
+    },
+    [],
+  );
+
+  const speak = useCallback(
+    async (text: string) => {
+      audioRef.current?.pause();
+      if (text.length > LIMITS.ttsMaxChars) return setVoice("unavailable");
+      setVoice("loading");
+      try {
+        const blob = await api.tts(text, outputLang);
+        const url = URL.createObjectURL(blob);
+        const audio = new Audio(url);
+        audioRef.current = audio;
+        const done = () => {
+          URL.revokeObjectURL(url);
+          setVoice("idle");
+        };
+        audio.onended = done;
+        audio.onerror = () => {
+          URL.revokeObjectURL(url);
+          setVoice("unavailable");
+        };
+        setVoice("playing");
+        await audio.play();
+      } catch {
+        setVoice("unavailable");
+      }
+    },
+    [outputLang],
+  );
+
+  const send = useCallback(async () => {
+    if (deaf.phase.kind !== "review") return;
+    const confirmed = confirmedRecognition(deaf.phase.recognition, deaf.phase.picks);
+    const glosses = confirmed.signs.map((s) => s.gloss);
+    dispatch({ type: "send" });
+    const targets: OutputLang[] = uiLang === outputLang ? [outputLang] : [outputLang, uiLang];
+    try {
+      const translation = await api.translate(confirmed, context.id, targets);
+      const text = translation[outputLang] ?? glosses.join(" ");
+      const uncertain = confirmed.signs.filter((s) => translation.uncertain.includes(s.gloss_id)).map((s) => s.gloss);
+      // Text first, voice second: the hearing person reads before the audio starts.
+      setMessage({ kind: "translation", text, uncertain });
+      dispatch({ type: "sent", text: translation[uiLang] ?? glosses.join(" ") });
+      void speak(text);
+    } catch (error) {
+      if (asApiError(error).code === "LLM_FAILED") {
+        // Without a sentence, the hearing person still gets exactly what was signed and confirmed.
+        setMessage({ kind: "glosses", glosses });
+        setVoice("unavailable");
+        dispatch({ type: "sent", text: glosses.join(" ") });
+      } else {
+        dispatch({ type: "send_failed" });
+      }
+    }
+  }, [deaf.phase, uiLang, outputLang, context.id, speak]);
+
+  const redo = useCallback(() => {
+    void linkRef.current?.send({ v: 1, type: "control.reset", data: {} });
+    dispatch({ type: "redo" });
+  }, []);
+
+  const showPhrase = useCallback(
+    (phrase: Phrase) => {
+      const text = phrase[outputLang];
+      setMessage({ kind: "phrase", text });
+      dispatch({ type: "sent", text: phrase[uiLang] });
+      vibrate("messageArrived");
+      void speak(text);
+    },
+    [outputLang, uiLang, speak],
+  );
+
+  const glossReply = useCallback(
+    async (text: string, lang: SpeechLang) => {
+      setReply({ transcript: text, status: "glossing", gloss: null });
+      try {
+        const gloss = await api.gloss(text.slice(0, LIMITS.glossMaxChars), lang, context.id);
+        setReply({ transcript: text, status: "ready", gloss });
+      } catch {
+        setReply({ transcript: text, status: "failed", gloss: null });
+      }
+      vibrate("messageArrived");
+    },
+    [context.id],
+  );
+
+  const stopMic = useCallback(async () => {
+    const recording = recordingRef.current;
+    if (!recording) return;
+    recordingRef.current = null;
+    vibrate("recordingStopped");
+    setMic({ kind: "processing" });
+    try {
+      const audio = await recording.stop();
+      const result = await api.asr(audio, speechLang);
+      setMic({ kind: "idle" });
+      await glossReply(result.text, result.lang);
+    } catch (error) {
+      setMic(error instanceof RecorderError ? { kind: "failed", failure: error.failure } : { kind: "api_failed", error: asApiError(error) });
+    }
+  }, [speechLang, glossReply]);
+
+  const startMic = useCallback(async () => {
+    if (recordingRef.current) return;
+    audioRef.current?.pause();
+    try {
+      recordingRef.current = await startRecording(() => void stopMic());
+      vibrate("recordingStarted");
+      setMic({ kind: "recording", startedAt: Date.now() });
+    } catch (error) {
+      setMic({ kind: "failed", failure: error instanceof RecorderError ? error.failure : "unknown" });
+    }
+  }, [stopMic]);
+
+  const sendTyped = useCallback(
+    (text: string) => {
+      setMic({ kind: "idle" });
+      void glossReply(text, LANG_META[outputLang].speech);
+    },
+    [outputLang, glossReply],
+  );
+
+  return {
+    deaf,
+    dispatch,
+    message,
+    voice,
+    mic,
+    reply,
+    phrases,
+    expired,
+    speechLang,
+    setSpeechLang,
+    actions: {
+      send,
+      redo,
+      showPhrase,
+      speak,
+      startMic,
+      stopMic,
+      sendTyped,
+      loadPhrases,
+      dismissReply: () => setReply(null),
+      resetMic: () => setMic({ kind: "idle" }),
+      retryCamera: () => {
+        dispatch({ type: "camera_retry" });
+        setCameraAttempt((n) => n + 1);
+      },
+      simulateSigning: () => linkRef.current?.simulateSigning?.(),
+      close: () => {
+        void linkRef.current?.close();
+      },
+    },
+  };
+}
+
+export type ConversationModel = ReturnType<typeof useConversation>;

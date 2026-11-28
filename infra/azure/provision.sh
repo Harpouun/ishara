@@ -12,6 +12,9 @@ LOCATION="${LOCATION:-spaincentral}"
 SPEECH_LOCATION="${SPEECH_LOCATION:-germanywestcentral}"
 RG="${RG:-ishara-rg}"
 REPO="${REPO:-Harpouun/ishara}"
+# GitHub signs OIDC tokens with owner and repo ids in the subject (repo:owner@id/name@id). Read it
+# with an authenticated gh CLI, or pass OIDC_REPO_SUBJECT to skip the lookup.
+OIDC_REPO_SUBJECT="${OIDC_REPO_SUBJECT:-$(gh api "repos/$REPO" --jq '"repo:" + .owner.login + "@" + (.owner.id|tostring) + "/" + .name + "@" + (.id|tostring)')}"
 # Globally unique names derive from the subscription, so re-runs find the same resources.
 SUFFIX="${SUFFIX:-$(az account show --query id -o tsv | tr -d '-' | cut -c1-6)}"
 ACR="isharaacr${SUFFIX}"
@@ -84,8 +87,13 @@ create_app() {
   az containerapp create -g "$RG" -n "$name" --environment "$ENV_NAME" \
     --image "$PLACEHOLDER_IMAGE" --target-port "$port" --ingress external \
     --min-replicas "$min" --max-replicas 2 --cpu 0.5 --memory 1.0Gi \
-    --user-assigned "$PULL_ID_RES" --registry-server "${ACR}.azurecr.io" --registry-identity "$PULL_ID_RES" \
-    -o none
+    --user-assigned "$PULL_ID_RES" -o none
+}
+
+# Created from a public placeholder image, an app keeps no registry setting, so attach it
+# separately (also repairs apps created by earlier runs).
+attach_registry() {
+  az containerapp registry set -g "$RG" -n "$1" --server "${ACR}.azurecr.io" --identity "$PULL_ID_RES" -o none
 }
 
 for stage in dev prod; do
@@ -94,6 +102,8 @@ for stage in dev prod; do
   step "Apps $api and $web"
   create_app "$api" 8000 "$min"
   create_app "$web" 8080 "$min"
+  attach_registry "$api"
+  attach_registry "$web"
   az containerapp secret set -g "$RG" -n "$api" --secrets "azure-speech-key=${SPEECH_KEY}" -o none
 done
 
@@ -115,11 +125,14 @@ exists az identity show -g "$RG" -n "$GH_APP" ||
 APP_ID=$(az identity show -g "$RG" -n "$GH_APP" --query clientId -o tsv)
 GH_PRINCIPAL=$(az identity show -g "$RG" -n "$GH_APP" --query principalId -o tsv)
 for stage in dev prod; do
-  exists az identity federated-credential show -g "$RG" --identity-name "$GH_APP" -n "github-${stage}" ||
-    az identity federated-credential create -g "$RG" --identity-name "$GH_APP" -n "github-${stage}" \
-      --issuer https://token.actions.githubusercontent.com \
-      --subject "repo:${REPO}:environment:${stage}" \
-      --audiences api://AzureADTokenExchange -o none
+  # Delete and recreate so a changed subject format is always applied.
+  if exists az identity federated-credential show -g "$RG" --identity-name "$GH_APP" -n "github-${stage}"; then
+    az identity federated-credential delete -g "$RG" --identity-name "$GH_APP" -n "github-${stage}" --yes -o none
+  fi
+  az identity federated-credential create -g "$RG" --identity-name "$GH_APP" -n "github-${stage}" \
+    --issuer https://token.actions.githubusercontent.com \
+    --subject "${OIDC_REPO_SUBJECT}:environment:${stage}" \
+    --audiences api://AzureADTokenExchange -o none
 done
 RG_ID=$(az group show -n "$RG" --query id -o tsv)
 az role assignment create --assignee-object-id "$GH_PRINCIPAL" --assignee-principal-type ServicePrincipal \

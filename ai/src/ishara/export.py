@@ -21,6 +21,7 @@ import torch
 from ishara import config as C
 from ishara.data.msl import norm_gloss
 from ishara.data.packed import load_packed
+from ishara.data.splits import split_msl
 from ishara.features import FACE_POINTS, FEATURE_DIM, POSE_POINTS, __feature_version__, model_input
 from ishara.models.encoder import Encoder, PrototypeRecogniser
 from ishara.recognise import FIRST_SIGN_INDEX, LANDMARKER_FILE, softmax
@@ -68,34 +69,41 @@ def parity(model: PrototypeRecogniser, onnx_path: Path, x: torch.Tensor, m: torc
     return float(max(np.abs(o_scores - scores.numpy()).max(), np.abs(o_z - z.numpy()).max()))
 
 
-def calibrate(encoder: Encoder, msl, glosses: list[str], way: int, rng) -> tuple[float, dict]:
-    """Confidence threshold at which predictions are right THRESHOLD_TARGET_PRECISION of the time, measured with
-    leave-one-clip-out episodes of the vocabulary's size over MSL glosses with 2+ clips."""
-    z = embed(encoder, msl, "cpu")
+def _episodes_confidence(encoder: Encoder, clips, way: int, rng) -> np.ndarray:
+    """(confidence, correct) for leave-one-clip-out episodes of the vocabulary's size."""
+    z = embed(encoder, clips, "cpu")
     by: dict[str, list[int]] = {}
-    for i, g in enumerate(glosses):
-        by.setdefault(g, []).append(i)
+    for i, c in enumerate(clips):
+        by.setdefault(c.label, []).append(i)
     multi = [g for g, ids in by.items() if len(ids) >= 2]
-    pairs = []
+    out = []
     for _ in range(CALIBRATION_EPISODES):
-        cls = rng.choice(multi, way, replace=False)
+        cls = rng.choice(multi, min(way, len(multi)), replace=False)
         enrol, query = zip(*[rng.choice(by[g], 2, replace=False) for g in cls], strict=True)
-        sim = (z[list(query)] @ z[list(enrol)].T).numpy()
-        for row, true in zip(sim, range(way), strict=True):
+        for row, true in zip((z[list(query)] @ z[list(enrol)].T).numpy(), range(len(cls)), strict=True):
             p = softmax(row, C.SCORE_TEMPERATURE)
-            pairs.append((float(p.max()), int(p.argmax()) == true))
-    pairs.sort(reverse=True)
-    conf = np.array([p[0] for p in pairs])
-    right = np.array([p[1] for p in pairs], float)
-    precision = np.cumsum(right) / np.arange(1, len(right) + 1)
+            out.append((float(p.max()), float(int(p.argmax()) == true)))
+    return np.array(out)
+
+
+def calibrate(encoder: Encoder, demo: list[str], way: int) -> tuple[float, dict]:
+    """Threshold at which predictions are right THRESHOLD_TARGET_PRECISION of the time on the MSL calibration half;
+    reported on the untouched test half (ishara.data.splits)."""
+    split = split_msl(demo)
+    cal = _episodes_confidence(encoder, split.calib, way, np.random.default_rng(C.SEED))
+    cal = cal[np.argsort(-cal[:, 0])]
+    precision = np.cumsum(cal[:, 1]) / np.arange(1, len(cal) + 1)
     ok = np.where(precision >= C.THRESHOLD_TARGET_PRECISION)[0]
-    thr = float(conf[ok[-1]]) if len(ok) else float(np.median(conf))
-    above = conf >= thr
+    thr = float(cal[ok[-1], 0]) if len(ok) else float(np.median(cal[:, 0]))
+    test = _episodes_confidence(encoder, split.test, way, np.random.default_rng(C.SEED))
+    above = test[:, 0] >= thr
     return round(thr, 4), {
+        "calibrated_on": "MSL calibration half",
+        "reported_on": "MSL test half",
         "episodes_way": way,
-        "share_confident": round(float(above.mean()), 3),
-        "top1_when_confident": round(float(right[above].mean()), 3),
-        "top1_overall": round(float(right.mean()), 3),
+        "test_share_confident": round(float(above.mean()), 3),
+        "test_top1_when_confident": round(float(test[above, 1].mean()), 3) if above.any() else None,
+        "test_top1_overall": round(float(test[:, 1].mean()), 3),
     }
 
 
@@ -138,7 +146,7 @@ def main() -> None:
     print(f"parity max abs diff {diff:.2e}")
     if diff > PARITY_TOLERANCE:
         raise SystemExit("ONNX parity check failed")
-    threshold, stats = calibrate(model.encoder, msl, glosses, len(vocab_cfg), np.random.default_rng(C.SEED))
+    threshold, stats = calibrate(model.encoder, [v["msl_gloss"] for v in vocab_cfg], len(vocab_cfg))
     vocab = [{"index": 0, "gloss_id": "blank", "gloss": "<blank>"}, {"index": 1, "gloss_id": "fs", "gloss": "<fs>"}]
     vocab += [
         {"index": FIRST_SIGN_INDEX + k, "gloss_id": v["gloss_id"], "gloss": v["gloss"]} for k, v in enumerate(vocab_cfg)

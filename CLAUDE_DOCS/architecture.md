@@ -105,7 +105,7 @@ frame (RGB, 30fps)
        (centred on the shoulder midpoint, scaled by shoulder width, hands also wrist-centred,
         missing hand = zeros + flag, positions + velocities; long signs resampled to 64 frames)
   -> recogniser-<version>.onnx: encoder -> 256-d embedding -> cosine to each sign's reference clips (MSL clips plus
-       clips enrolled from recordings, ishara.data.references; a sign needs no MSL clip, ADR-017)
+       KArSL clips, ishara.data.karsl, and clips enrolled from recordings, ishara.data.references; ADR-017)
   -> ishara.recognise: rejected as removed no_sign when a hand is seen in under 10% of the sign's frames or the
        best cosine is below the manifest's score_floor (the softmax only compares the 12 signs, so it cannot say
        "none of them"); otherwise softmax (T=0.1) -> confidence, top-3 alternatives, uncertain below the threshold
@@ -223,6 +223,7 @@ Full requirements in `security.md`.
 ---
 
 ## Change Log
+- 2026-11-28 23:30 UTC | Reference sources: MSL, KArSL, enrolled recordings; vocab-v2 | Fatih (feat/ai-enrolled-references)
 - 2026-11-28 22:30 UTC | Reference clips can be enrolled from recordings; vocab-v2 (24 signs) | Fatih (feat/ai-enrolled-references)
 - 2026-11-28 21:00 UTC | Feature version 2: HolisticExtractor corrects landmarks for the frame's shape; the segmenter's aspect argument (17:30 entry) is removed because its input is already corrected | Fatih (fix/ai-portrait-aspect)
 - 2026-11-28 19:30 UTC | Recogniser rejects movements that match no vocabulary sign (no hands, or best cosine below score_floor) as removed no_sign | Fatih (fix/ai-open-set-rejection, after Haroun's end-to-end findings)

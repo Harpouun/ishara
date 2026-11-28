@@ -1,8 +1,10 @@
 """Sign clips for the hearing-to-deaf flow: one video per vocabulary sign -> clips/<gloss_id>.mp4.
 
-The MSL video for signs with an "msl_gloss"; otherwise the first enrolled repetition (ishara.data.references), cut
-from the signer's recording. Spec from CLAUDE_DOCS/llm-integration.md: at most 480p, H.264, 25 fps, no audio, faststart.
-python -m ishara.data.clips --vocab configs/vocab-v2.json --out <dir> [--references <name> --videos <dir>]
+The MSL video for signs with an "msl_gloss"; for a "karsl_sign", the first KArSL repetition drawn as a skeleton (only
+landmarks are published); otherwise the first enrolled repetition (ishara.data.references), cut from the recording.
+Spec from CLAUDE_DOCS/llm-integration.md: at most 480p, H.264, 25 fps, no audio, faststart.
+python -m ishara.data.clips --vocab configs/vocab-v2.json --out <dir> [--karsl-poses <dir>]
+    [--references <name> --videos <dir>]
 (needs ffmpeg on PATH)
 """
 
@@ -37,12 +39,28 @@ def encode(ffmpeg: str, src: Path, dst: Path, start_s: float | None = None, end_
     subprocess.run(cmd, check=True)
 
 
+def skeleton_video(pose_path: Path, dst: Path) -> None:
+    """Draw one KArSL repetition (pose-format file) as a skeleton on white, at the source frame rate."""
+    import cv2
+    from pose_format import Pose
+    from pose_format.pose_visualizer import PoseVisualizer
+
+    pose = Pose.read(pose_path.read_bytes())
+    frames = list(PoseVisualizer(pose, thickness=3).draw(background_color=(255, 255, 255)))
+    height, width = frames[0].shape[:2]
+    writer = cv2.VideoWriter(str(dst), cv2.VideoWriter_fourcc(*"MJPG"), float(pose.body.fps), (width, height))
+    for frame in frames:
+        writer.write(frame)
+    writer.release()
+
+
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--vocab", type=Path, required=True)
     ap.add_argument("--out", type=Path, required=True)
     ap.add_argument("--references", help="packed enrolled clips, for signs without an MSL video")
     ap.add_argument("--videos", type=Path, help="the recordings ishara.data.references read")
+    ap.add_argument("--karsl-poses", type=Path, help="the .pose files ishara.data.karsl read")
     a = ap.parse_args()
     ffmpeg = shutil.which("ffmpeg")
     if not ffmpeg:
@@ -72,6 +90,18 @@ def main() -> None:
                     inp.write_bytes(z.read(src))
                     encode(ffmpeg, inp, dst)
                 source = matches[0]["video_ID"]
+            elif "karsl_sign" in v:
+                if not a.karsl_poses:
+                    raise SystemExit(f"{v['gloss_id']} is a KArSL sign: pass --karsl-poses")
+                pattern = f"sign_{int(v['karsl_sign']):04d}_s1_*_001.pose"
+                pose_path = next(a.karsl_poses.rglob(pattern), None)
+                if pose_path is None:
+                    raise SystemExit(f"no {pattern} under {a.karsl_poses}")
+                with tempfile.TemporaryDirectory() as tmp:
+                    drawn = Path(tmp) / "skeleton.avi"
+                    skeleton_video(pose_path, drawn)
+                    encode(ffmpeg, drawn, dst)
+                source = pose_path.name
             else:
                 rep = next((m for m in enrolled if m["label"] == v["gloss_id"]), None)
                 if rep is None:

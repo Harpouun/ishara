@@ -2,7 +2,7 @@
   {
     "id": "pharmacy",
     "label": {
-      "darija": "الفارماسيان",
+      "darija": "الصيدلية",
       "arabic": "الصيدلية",
       "french": "Pharmacie"
     },
@@ -11,7 +11,7 @@
   {
     "id": "hospital",
     "label": {
-      "darija": "السبيطار",
+      "darija": "المستشفى",
       "arabic": "المستشفى",
       "french": "Hôpital"
     },
@@ -20,7 +20,7 @@
   {
     "id": "bank",
     "label": {
-      "darija": "البانكا",
+      "darija": "البنك",
       "arabic": "البنك",
       "french": "Banque"
     },
@@ -38,10 +38,19 @@
   {
     "id": "police",
     "label": {
-      "darija": "البوليس",
+      "darija": "الشرطة",
       "arabic": "الشرطة",
       "french": "Police"
     },
     "icon": "shield"
+  },
+  {
+    "id": "public",
+    "label": {
+      "darija": "مكان عمومي",
+      "arabic": "مكان عام",
+      "french": "Lieu public"
+    },
+    "icon": "people"
   }
 ]

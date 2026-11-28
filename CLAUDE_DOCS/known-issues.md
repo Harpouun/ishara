@@ -52,7 +52,7 @@
 - Signing avatar (v1 plays recorded clips)
 - User accounts, conversation history, saved phrases
 - Analytics, session replay, error trackers that capture payloads
-- Additional contexts beyond pharmacy, hospital, bank, administration, police
+- Additional contexts beyond pharmacy, hospital, bank, administration, police and public (public place: anywhere that is not a specific office)
 - Live streaming of partial translations (we translate per confirmed segment)
 - Load testing and autoscaling policy (after the hackathon)
 - Collection of our own signing dataset with deaf associations (roadmap, see issue #1)
@@ -60,6 +60,7 @@
 ---
 
 ## Change Log
+- 2026-11-28 03:30 UTC | `public` context added to the supported list, approved by Fatih | Haroun (feat/be-api) |
 - 2026-11-28 02:10 UTC | Added #8 to #13 from the backend build (fast transcription locale, missing prompts, vocab shape, temperature, subscribe grant, lockfile platform) | Haroun (feat/be-api)
 - 2026-11-28 00:50 UTC | 30 fps rule clarified (measure, never hard min) | Fatih review
 - 2026-11-28 00:30 UTC | Initial issues, intentional decisions and deferred list from team decisions D1 to D15 | Fatih

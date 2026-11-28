@@ -37,8 +37,10 @@ export function DeafPanel({
   const { phase, quality } = deaf;
   const reviewing = phase.kind === "review" || phase.kind === "sending";
   const showingReply = reply !== null && reply.status !== "glossing" && phase.kind !== "signing" && phase.kind !== "reading";
+  // A confirmation shown over a failed camera must not bring back the (stopped) camera view.
+  const cameraPhase = phase.kind === "sent" ? phase.after.kind : phase.kind;
   // When there is something to look at or choose, the camera steps back to a thumbnail.
-  const compact = phrasesOpen || reviewing || phase.kind === "camera_failed" || showingReply;
+  const compact = phrasesOpen || reviewing || cameraPhase === "camera_failed" || showingReply;
   const agentBusy = mic.kind === "recording" || mic.kind === "processing" || reply?.status === "glossing";
 
   let content: ReactNode;
@@ -80,7 +82,7 @@ export function DeafPanel({
     >
       {/* Always the same element, only resized: remounting the video would drop the live camera stream. */}
       <div className={cn("flex min-h-0", compact ? "h-20 w-[3.75rem]" : "col-span-2")}>
-        <CameraStage videoRef={videoRef} phase={phase.kind} fill={!compact} />
+        <CameraStage videoRef={videoRef} phase={cameraPhase === "camera_failed" ? cameraPhase : phase.kind} fill={!compact} />
       </div>
 
       {compact && (
@@ -107,7 +109,7 @@ export function DeafPanel({
         {agentBusy && !compact && <AgentBusy label={mic.kind === "recording" ? t.reply.agentSpeaking : t.reply.agentWriting} />}
       </div>
 
-      {!phrasesOpen && !reviewing && !showingReply && (
+      {!phrasesOpen && !reviewing && !showingReply && cameraPhase !== "camera_failed" && cameraPhase !== "model_unavailable" && (
         <div className="col-span-2 flex items-end justify-between gap-3">
           <IconButton icon={<MessageSquareText className="size-8" />} label={t.phrases.open} onClick={() => setPhrasesOpen(true)} />
           {MOCK_MODE && canSign(phase) && (

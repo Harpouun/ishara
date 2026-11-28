@@ -14,7 +14,8 @@ export type DeafPhase =
   | { kind: "reading" }
   | { kind: "review"; recognition: Recognition; picks: Record<number, string>; sendFailed: boolean }
   | { kind: "sending"; recognition: Recognition; picks: Record<number, string> }
-  | { kind: "sent"; text: string }
+  /** `after` is where the screen returns once the confirmation has been seen. */
+  | { kind: "sent"; text: string; after: DeafPhase }
   | { kind: "nothing" }
   | { kind: "worker_error"; code: WorkerErrorCode }
   | { kind: "model_unavailable" }
@@ -72,12 +73,20 @@ export function deafReducer(state: DeafState, event: DeafEvent): DeafState {
       if (phase.kind !== "sending") return state;
       return { ...state, phase: { kind: "review", recognition: phase.recognition, picks: phase.picks, sendFailed: true } };
     case "sent":
-      return { ...state, phase: { kind: "sent", text: event.text } };
+      return { ...state, phase: { kind: "sent", text: event.text, after: returnPhase(phase) } };
     case "sent_shown":
-      return phase.kind === "sent" ? { ...state, phase: { kind: "ready" } } : state;
+      return phase.kind === "sent" ? { ...state, phase: phase.after } : state;
     case "redo":
       return { ...state, phase: { kind: "ready" } };
   }
+}
+
+/** Phases a sent message must not paper over: the camera, model or connection is still unusable after it. */
+const BLOCKED = new Set<DeafPhase["kind"]>(["camera_failed", "connect_failed", "model_unavailable", "lost"]);
+
+function returnPhase(phase: DeafPhase): DeafPhase {
+  if (phase.kind === "sent") return phase.after;
+  return BLOCKED.has(phase.kind) ? phase : { kind: "ready" };
 }
 
 function onWorker(state: DeafState, message: WorkerMessage): DeafState {

@@ -94,19 +94,19 @@ No database. All state is per conversation and in memory.
 
 ```
 frame (RGB, 30fps)
-  -> keypoints: pose 33 + left hand 21 + right hand 21 + face subset (ishara.features.FACE_POINTS)
-  -> normalise: centre on shoulder midpoint (pose 11, 12), divide by shoulder width; missing hand = zeros
-  -> per-frame features: positions + velocities (size = ishara.features.FEATURE_DIM)
-  -> segmenter -> segment tensor [T x FEATURE_DIM]
-  -> recogniser:
-       sliding-window classifier with a "no sign" class
-       isolated model A (64 frames, Conv1D + Transformer) with DTW nearest-neighbour fallback
-       CTC model B (up to 1024 frames; vocab 0 = blank, 1 = <fs>, 2+ = signs)
-  -> decode -> recognition JSON (signs, timing, confidence, top-3, removed, pauses)
+  -> ishara.features.extract.HolisticExtractor: pose 0..24 + face subset (27) + left hand 21 + right hand 21
+  -> ishara.segment.PauseSegmenter: wrist above the rest line = signing;
+       ~0.27 s hands down closes one sign, ~1.5 s closes the message (contract segment)
+  -> per sign: ishara.features.model_input -> [64 x FEATURE_DIM (716)] + mask
+       (centred on the shoulder midpoint, scaled by shoulder width, hands also wrist-centred,
+        missing hand = zeros + flag, positions + velocities; long signs resampled to 64 frames)
+  -> recogniser-<version>.onnx: encoder -> 256-d embedding -> cosine to each sign's MSL reference clips
+  -> ishara.recognise: softmax (T=0.1) -> confidence, top-3 alternatives, uncertain below the manifest threshold
+  -> recognition.partial after each sign, recognition.final after the message (contract recognition JSON)
 ```
 
 - Training data and the server pass through the same `ishara.features` code. The MSL dataset's own .npy keypoints are not used directly: they lack face points and come from a different extractor. Features are re-extracted from the source videos.
-- Models export to ONNX with fixed input shapes, plus `vocab.json` and `manifest.json` (model type, input shape, feature version, held-out metrics). The worker refuses a model whose feature version differs from the installed `ishara` package.
+- Models export to ONNX with fixed input shapes, plus `vocab.json` (API shape: 0 blank, 1 false start, signs from 2) and `manifest.json` (model type, input shape, feature version, confidence threshold, held-out metrics, credits). `ishara.recognise.Recogniser` refuses a model whose feature version or feature size differs from the installed `ishara` package. See ADR-009.
 
 ---
 
@@ -138,5 +138,6 @@ Full requirements in `security.md`.
 ---
 
 ## Change Log
+- 2026-11-28 13:30 UTC | Recognition pipeline replaced with the implemented one: pause segmenter + embedding recogniser with prototypes (ADR-009) | Fatih (feat/ai-recogniser)
 - 2026-11-28 00:50 UTC | Camera start: ideal 30 fps + measured check instead of hard min | Fatih review
 - 2026-11-28 00:30 UTC | Initial architecture seeded from team brief (server-side recognition via LiveKit, Azure hosting) | Fatih

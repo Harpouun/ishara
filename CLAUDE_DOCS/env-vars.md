@@ -80,7 +80,7 @@ The front end's `NEXT_PUBLIC_*` values are build arguments set by the `deploy` w
 ---
 
 ## Change Log
-- 2026-11-28 05:30 UTC | CI section: OIDC secrets and deploy variables; Static Web Apps token removed (ADR-011) | Haroun (feat/be-api)
+- 2026-11-28 05:30 UTC | CI section: OIDC secrets and deploy variables; Static Web Apps token removed (ADR-013) | Haroun (feat/be-api)
 - 2026-11-28 04:00 UTC | Required variables listed per provider | Haroun (feat/be-api)
 - 2026-11-28 04:00 UTC | MOCK_PROVIDERS accepts a per-provider list | Haroun (feat/be-api)
 - 2026-11-28 03:05 UTC | Added LLM_TIMEOUT_S and LLM_BUDGET_S | Haroun (feat/be-api)

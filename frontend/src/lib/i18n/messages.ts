@@ -39,6 +39,7 @@ const french = {
     flip: "Tourner la moitié du haut vers l'agent",
     expired: "La conversation est terminée. Commencez-en une nouvelle.",
     newConversation: "Nouvelle conversation",
+    switchTurn: "Changer de tour",
     noSession: "Aucune conversation en cours.",
     lost: "La connexion a été perdue.",
     connecting: "Connexion…",
@@ -54,7 +55,7 @@ const french = {
       insecure: "La caméra demande une connexion sécurisée (https).",
       unknown: "La caméra n'a pas pu démarrer.",
     } satisfies Record<CameraFailure, string>,
-    tooSlowDetail: (fps: number, target: number) => `${Math.round(fps)} images par seconde, il en faut ${target}.`,
+    tooSlowDetail: (fps: number, minimum: number) => `${Math.round(fps)} images par seconde, il en faut au moins ${minimum}.`,
     usePhrases: "Utiliser les phrases prêtes",
     retry: "Réessayer",
     preview: "Votre image",
@@ -62,7 +63,9 @@ const french = {
 
   signing: {
     waitingWorker: "Préparation de la reconnaissance…",
-    ready: "Levez les mains pour signer.",
+    ready: "Appuyez sur enregistrer, puis signez.",
+    record: "Enregistrer",
+    stop: "Arrêter",
     active: "Signes en cours",
     reading: "Lecture des signes…",
     reviewTitle: "Est-ce bien votre message ?",
@@ -84,8 +87,7 @@ const french = {
       too_dark: "Trop sombre. Rapprochez-vous de la lumière.",
     } satisfies Record<QualityReason, string>,
     frameGuide: "Tête et mains dans le cadre",
-    sample: "Essayer un message d'exemple",
-  },
+      },
 
   reply: {
     agentSpeaking: "L'agent parle…",
@@ -193,6 +195,7 @@ const darija: Messages = {
     flip: "دوّر الجهة الفوقانية للموظف",
     expired: "المحادثة سالات. بدا وحدة جديدة.",
     newConversation: "محادثة جديدة",
+    switchTurn: "بدّل الدور",
     noSession: "ما كاينة حتى محادثة دابا.",
     lost: "الاتصال تقطع.",
     connecting: "كنتّاصلو…",
@@ -208,7 +211,7 @@ const darija: Messages = {
       insecure: "الكاميرا خاصها اتصال آمن (https).",
       unknown: "الكاميرا ما بغاتش تخدم.",
     },
-    tooSlowDetail: (fps: number, target: number) => `${Math.round(fps)} صورة فالثانية، خاص ${target}.`,
+    tooSlowDetail: (fps: number, minimum: number) => `${Math.round(fps)} صورة فالثانية، خاص على الأقل ${minimum}.`,
     usePhrases: "استعمل الجمل الواجدين",
     retry: "عاود",
     preview: "الصورة ديالك",
@@ -216,7 +219,9 @@ const darija: Messages = {
 
   signing: {
     waitingWorker: "كنوجدو القراية ديال الإشارات…",
-    ready: "هز يديك باش تبدا.",
+    ready: "ضغط على سجّل ومن بعد دير الإشارات.",
+    record: "سجّل",
+    stop: "وقف",
     active: "كنشوفو الإشارات ديالك",
     reading: "كنقراو الإشارات…",
     reviewTitle: "واش هادشي اللي بغيتي تقول؟",
@@ -238,8 +243,7 @@ const darija: Messages = {
       too_dark: "الضو قليل. قرّب للضو.",
     },
     frameGuide: "الراس واليدين وسط الإطار",
-    sample: "جرب رسالة مثال",
-  },
+      },
 
   reply: {
     agentSpeaking: "الموظف كيهضر…",
@@ -345,6 +349,7 @@ const arabic: Messages = {
     flip: "أدر النصف العلوي نحو الموظف",
     expired: "انتهت المحادثة. ابدأ محادثة جديدة.",
     newConversation: "محادثة جديدة",
+    switchTurn: "تبديل الدور",
     noSession: "لا توجد محادثة جارية.",
     lost: "انقطع الاتصال.",
     connecting: "جارٍ الاتصال…",
@@ -360,7 +365,7 @@ const arabic: Messages = {
       insecure: "تحتاج الكاميرا إلى اتصال آمن (https).",
       unknown: "تعذر تشغيل الكاميرا.",
     },
-    tooSlowDetail: (fps: number, target: number) => `${Math.round(fps)} صورة في الثانية، والمطلوب ${target}.`,
+    tooSlowDetail: (fps: number, minimum: number) => `${Math.round(fps)} صورة في الثانية، والمطلوب ${minimum} على الأقل.`,
     usePhrases: "استخدم العبارات الجاهزة",
     retry: "أعد المحاولة",
     preview: "صورتك",
@@ -368,7 +373,9 @@ const arabic: Messages = {
 
   signing: {
     waitingWorker: "جارٍ تجهيز التعرف على الإشارات…",
-    ready: "ارفع يديك لتبدأ.",
+    ready: "اضغط على تسجيل ثم أشر.",
+    record: "تسجيل",
+    stop: "إيقاف",
     active: "نرى إشاراتك",
     reading: "جارٍ قراءة الإشارات…",
     reviewTitle: "هل هذا ما تريد قوله؟",
@@ -390,8 +397,7 @@ const arabic: Messages = {
       too_dark: "الإضاءة ضعيفة. اقترب من الضوء.",
     },
     frameGuide: "الرأس واليدان داخل الإطار",
-    sample: "جرّب رسالة مثال",
-  },
+      },
 
   reply: {
     agentSpeaking: "الموظف يتحدث…",

@@ -44,7 +44,7 @@ export function HearingPanel({ model }: { model: ConversationModel }) {
   const { message, voice, mic, deaf, actions, speechLang, setSpeechLang, reply } = model;
   const [typing, setTyping] = useState(false);
   const phase = deaf.phase.kind;
-  const activity = phase === "signing" || phase === "reading" ? t.hearing.signingNow : phase === "review" || phase === "sending" ? t.hearing.reviewing : null;
+  const activity = phase === "recording" || phase === "reading" ? t.hearing.signingNow : phase === "review" || phase === "sending" ? t.hearing.reviewing : null;
 
   return (
     <div className="grain grain-ink surface-ink @container/hearing flex h-full min-h-0 flex-col bg-ink text-paper">

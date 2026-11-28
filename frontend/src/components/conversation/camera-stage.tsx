@@ -20,7 +20,7 @@ export function CameraStage({
   fill?: boolean;
 }) {
   const t = useT();
-  const live = phase === "signing";
+  const live = phase === "recording";
   const showGuide = phase === "ready" || phase === "waiting_worker" || phase === "nothing" || phase === "worker_error";
   const hidden = phase === "camera_failed";
 

@@ -3,6 +3,12 @@ import type { CameraFailure } from "@/lib/i18n/messages";
 
 type WorkerErrorCode = Extract<WorkerMessage, { type: "error" }>["data"]["code"];
 
+/*
+  Turn-based recording. The deaf person presses Record, signs, presses Stop, then confirms the
+  recognised signs. Recognition results only count while recording is on, so hands moving at any other
+  time (tapping the screen, pointing, talking) are never read as a message.
+*/
+
 export type DeafPhase =
   | { kind: "camera" }
   | { kind: "camera_failed"; failure: CameraFailure; fps?: number }
@@ -10,8 +16,9 @@ export type DeafPhase =
   | { kind: "connect_failed" }
   | { kind: "waiting_worker" }
   | { kind: "ready" }
-  | { kind: "signing"; partial: Recognition | null }
-  | { kind: "reading" }
+  | { kind: "recording"; startedAt: number; segments: Recognition[]; partial: Recognition | null; signingNow: boolean }
+  /** Stop was pressed while a sign was still open: waiting for the worker's final result for it. */
+  | { kind: "reading"; segments: Recognition[] }
   | { kind: "review"; recognition: Recognition; picks: Record<number, string>; sendFailed: boolean }
   | { kind: "sending"; recognition: Recognition; picks: Record<number, string> }
   /** `after` is where the screen returns once the confirmation has been seen. */
@@ -33,6 +40,9 @@ export type DeafEvent =
   | { type: "connected" }
   | { type: "connect_failed" }
   | { type: "worker"; message: WorkerMessage }
+  | { type: "record_start"; at: number }
+  | { type: "record_stop" }
+  | { type: "read_timeout" }
   | { type: "pick"; index: number; glossId: string }
   | { type: "send" }
   | { type: "send_failed" }
@@ -43,8 +53,11 @@ export type DeafEvent =
 
 export const initialDeafState: DeafState = { phase: { kind: "camera" }, quality: null };
 
-/** Phases in which the person can start a new signed message. */
-const CAN_SIGN = new Set<DeafPhase["kind"]>(["ready", "nothing", "worker_error", "sent", "signing", "reading"]);
+/** Phases from which a new recording can start. */
+export const CAN_RECORD = new Set<DeafPhase["kind"]>(["ready", "nothing", "worker_error", "sent"]);
+
+/** Phases a sent message must not paper over: the camera, model or connection is still unusable after it. */
+const BLOCKED = new Set<DeafPhase["kind"]>(["camera_failed", "connect_failed", "model_unavailable", "lost"]);
 
 export function deafReducer(state: DeafState, event: DeafEvent): DeafState {
   const { phase } = state;
@@ -63,6 +76,15 @@ export function deafReducer(state: DeafState, event: DeafEvent): DeafState {
       return { ...state, phase: { kind: "lost" } };
     case "worker":
       return onWorker(state, event.message);
+    case "record_start":
+      if (!CAN_RECORD.has(phase.kind)) return state;
+      return { quality: null, phase: { kind: "recording", startedAt: event.at, segments: [], partial: null, signingNow: false } };
+    case "record_stop":
+      if (phase.kind !== "recording") return state;
+      // A sign still in progress gets its final result first; otherwise the message is complete now.
+      return phase.signingNow || phase.partial ? { ...state, phase: { kind: "reading", segments: phase.segments } } : finish(state, phase.segments);
+    case "read_timeout":
+      return phase.kind === "reading" ? finish(state, phase.segments) : state;
     case "pick":
       if (phase.kind !== "review") return state;
       return { ...state, phase: { ...phase, picks: { ...phase.picks, [event.index]: event.glossId }, sendFailed: false } };
@@ -81,12 +103,16 @@ export function deafReducer(state: DeafState, event: DeafEvent): DeafState {
   }
 }
 
-/** Phases a sent message must not paper over: the camera, model or connection is still unusable after it. */
-const BLOCKED = new Set<DeafPhase["kind"]>(["camera_failed", "connect_failed", "model_unavailable", "lost"]);
-
 function returnPhase(phase: DeafPhase): DeafPhase {
   if (phase.kind === "sent") return phase.after;
   return BLOCKED.has(phase.kind) ? phase : { kind: "ready" };
+}
+
+function finish(state: DeafState, segments: Recognition[]): DeafState {
+  const merged = mergeSegments(segments);
+  return merged
+    ? { ...state, phase: { kind: "review", recognition: merged, picks: {}, sendFailed: false } }
+    : { ...state, phase: { kind: "nothing" } };
 }
 
 function onWorker(state: DeafState, message: WorkerMessage): DeafState {
@@ -95,25 +121,40 @@ function onWorker(state: DeafState, message: WorkerMessage): DeafState {
     case "worker.ready":
       return phase.kind === "waiting_worker" ? { ...state, phase: { kind: "ready" } } : state;
     case "signing.started":
-      // Tapping chips during review lifts the hands, which the worker reads as signing. A message under
-      // review is never replaced by accident: the person discards it with "Sign again" first.
-      return CAN_SIGN.has(phase.kind) ? { quality: null, phase: { kind: "signing", partial: null } } : state;
+      return phase.kind === "recording" ? { ...state, phase: { ...phase, signingNow: true } } : state;
     case "recognition.partial":
-      return phase.kind === "signing" ? { ...state, phase: { kind: "signing", partial: message.data } } : state;
+      return phase.kind === "recording" ? { ...state, phase: { ...phase, partial: message.data } } : state;
     case "signing.ended":
-      return phase.kind === "signing" ? { ...state, phase: { kind: "reading" } } : state;
+      return phase.kind === "recording" ? { ...state, phase: { ...phase, signingNow: false } } : state;
     case "recognition.final":
-      if (phase.kind !== "reading" && phase.kind !== "signing") return state;
-      return message.data.signs.length === 0
-        ? { ...state, phase: { kind: "nothing" } }
-        : { ...state, phase: { kind: "review", recognition: message.data, picks: {}, sendFailed: false } };
+      if (phase.kind === "recording") {
+        return { ...state, phase: { ...phase, segments: [...phase.segments, message.data], partial: null, signingNow: false } };
+      }
+      if (phase.kind === "reading") return finish(state, [...phase.segments, message.data]);
+      return state;
     case "quality.warning":
       return { ...state, quality: { reason: message.data.reason, fps: message.data.measured_fps } };
     case "error":
       if (message.data.code === "MODEL_LOAD_FAILED") return { ...state, phase: { kind: "model_unavailable" } };
-      if (phase.kind === "review" || phase.kind === "sending") return state;
-      return { ...state, phase: { kind: "worker_error", code: message.data.code } };
+      if (phase.kind === "recording" || phase.kind === "reading") return { ...state, phase: { kind: "worker_error", code: message.data.code } };
+      return state;
   }
+}
+
+/** One message from every segment signed during a recording, in order, with continuous sign indexes. */
+export function mergeSegments(segments: Recognition[]): Recognition | null {
+  const withSigns = segments.filter((s) => s.signs.length > 0);
+  if (withSigns.length === 0) return null;
+  if (withSigns.length === 1) return withSigns[0];
+  let index = 0;
+  return {
+    segment_id: withSigns[0].segment_id,
+    duration_s: Math.min(40, withSigns.reduce((sum, s) => sum + s.duration_s, 0)),
+    model_version: withSigns[withSigns.length - 1].model_version,
+    signs: withSigns.flatMap((s) => s.signs.map((sign) => ({ ...sign, index: index++ }))),
+    removed: withSigns.flatMap((s) => s.removed),
+    pauses: withSigns.flatMap((s) => s.pauses),
+  };
 }
 
 /** The recognition the deaf person confirmed: each picked alternative replaces the sign it stood for. */

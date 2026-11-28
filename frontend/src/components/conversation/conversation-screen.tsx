@@ -1,6 +1,6 @@
 "use client";
 
-import { FlipVertical2, Power, WifiOff } from "lucide-react";
+import { ArrowLeftRight, FlipVertical2, Power, WifiOff } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useRef, useState } from "react";
@@ -56,22 +56,35 @@ function ActiveConversation({ conversation }: { conversation: Conversation }) {
     router.replace("/");
   }, [close, router, setConversation]);
 
-  return (
-    <main className="grid h-dvh grid-rows-[minmax(0,0.8fr)_auto_minmax(0,1.2fr)] overflow-hidden bg-paper">
-      <LangScope lang={conversation.outputLang} as="section" className={cn("min-h-0 min-w-0", faceAway && "face-away")}>
-        <HearingHeading />
-        <HearingPanel model={model} />
-      </LangScope>
+  const hearingTurn = model.view === "hearing";
 
+  // One turn on screen at a time: the deaf person records, then the screen switches to the staff member
+  // to read and reply, then back. The deaf view stays mounted while hidden so the live camera keeps running.
+  return (
+    <main className="grid h-dvh grid-rows-[auto_minmax(0,1fr)] overflow-hidden bg-paper">
       <LangScope lang={uiLang} className="min-w-0">
         <PageTitle />
-        <ControlBar conversation={conversation} faceAway={faceAway} setFaceAway={setFaceAway} onEnd={end} />
+        <ControlBar
+          conversation={conversation}
+          hearingTurn={hearingTurn}
+          onSwitchTurn={() => model.setView(hearingTurn ? "deaf" : "hearing")}
+          faceAway={faceAway}
+          setFaceAway={setFaceAway}
+          onEnd={end}
+        />
       </LangScope>
 
-      <LangScope lang={uiLang} as="section" className="grain min-h-0 min-w-0">
+      <LangScope lang={uiLang} as="section" className={cn("grain min-h-0 min-w-0", hearingTurn && "hidden")}>
         <DeafHeading />
         <DeafPanel model={model} videoRef={videoRef} phrasesOpen={phrasesOpen} setPhrasesOpen={setPhrasesOpen} onEnd={end} />
       </LangScope>
+
+      {hearingTurn && (
+        <LangScope lang={conversation.outputLang} as="section" className={cn("min-h-0 min-w-0", faceAway && "face-away")}>
+          <HearingHeading />
+          <HearingPanel model={model} />
+        </LangScope>
+      )}
 
       {model.expired && (
         <LangScope lang={uiLang} className="fixed inset-0 z-50 grid place-items-center bg-paper/95 px-6">
@@ -97,11 +110,15 @@ function PageTitle() {
 
 function ControlBar({
   conversation,
+  hearingTurn,
+  onSwitchTurn,
   faceAway,
   setFaceAway,
   onEnd,
 }: {
   conversation: Conversation;
+  hearingTurn: boolean;
+  onSwitchTurn(): void;
   faceAway: boolean;
   setFaceAway(v: boolean): void;
   onEnd(): void;
@@ -112,7 +129,7 @@ function ControlBar({
   const [confirming, setConfirming] = useState(false);
 
   return (
-    <div className="flex items-center justify-between gap-2 border-y-2 border-ink bg-paper px-3 py-2">
+    <div className="flex items-center justify-between gap-2 border-b-2 border-ink bg-paper px-3 py-2">
       <div className="flex min-w-0 items-center gap-2">
                 <span className="inline-flex min-h-12 min-w-0 items-center gap-2 rounded-full bg-paper-sunk py-1 ps-1 pe-3 text-base font-medium">
           <PlaceIcon name={conversation.context.icon} className="size-10" />
@@ -132,15 +149,26 @@ function ControlBar({
           </span>
         )}
         <Button
-          variant={faceAway ? "solid" : "outline"}
-          aria-pressed={faceAway}
-          onClick={() => setFaceAway(!faceAway)}
-          aria-label={t.conversation.flip}
-          title={t.conversation.flip}
+          variant="outline"
+          onClick={onSwitchTurn}
+          aria-label={t.conversation.switchTurn}
+          title={t.conversation.switchTurn}
           className="size-12 px-0"
         >
-          <FlipVertical2 aria-hidden className="size-5" />
+          <ArrowLeftRight aria-hidden className="size-5" />
         </Button>
+        {hearingTurn && (
+          <Button
+            variant={faceAway ? "solid" : "outline"}
+            aria-pressed={faceAway}
+            onClick={() => setFaceAway(!faceAway)}
+            aria-label={t.conversation.flip}
+            title={t.conversation.flip}
+            className="size-12 px-0"
+          >
+            <FlipVertical2 aria-hidden className="size-5" />
+          </Button>
+        )}
         {confirming ? (
           <div role="group" aria-label={t.conversation.endConfirm} className="flex items-center gap-2">
             <span className="text-base font-medium">{t.conversation.endConfirm}</span>

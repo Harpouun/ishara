@@ -26,7 +26,7 @@
 ## Intentional Decisions: Do Not Change Without Explicit Instruction
 
 - **Recognition runs on the server, not on the phone.** Full-quality models, consistent results across cheap phones. Do not move MediaPipe or the recogniser into the browser.
-- **Minimum 30 fps capture, enforced by measurement, not by constraint.** Lower rates were ruled out by the team. The browser asks for `ideal: 30` and checks the delivered rate; a hard `min: 30` constraint is deliberately not used because it kills the camera on weak phones instead of explaining. Below 30 fps the user sees the "device too slow" screen; the worker also emits `quality.warning: low_fps`.
+- **Camera: ask for 30 fps, accept 20 fps or more, measured, never a hard constraint.** Changed from a 30 fps floor after a live test: a working phone delivered 25 fps indoors and a laptop webcam 15 fps in dim light, and the MoSL training videos are themselves 25 fps. The browser asks for `ideal: 30`, tunes exposure and focus per device, measures the delivered rate after a warm-up, keeps the better of 720p and 480p, and shows the "device too slow" screen only below 20 fps. **AI: confirm the recogniser handles 20 to 30 fps input** (resample by timestamp if it assumes 30).
 - **No login, no accounts.** A counter interaction must start in seconds. Access is per-conversation LiveKit tokens.
 - **Nothing is stored.** No database, no recordings, no transcript logs. This is a product promise, not a missing feature.
 - **No QR entry.** Either person starts the conversation and picks the context in the app.
@@ -56,3 +56,4 @@
 ## Change Log
 - 2026-11-28 00:50 UTC | 30 fps rule clarified (measure, never hard min) | Fatih review
 - 2026-11-28 00:30 UTC | Initial issues, intentional decisions and deferred list from team decisions D1 to D15 | Fatih
+- 2026-11-28 02:45 UTC | Camera floor lowered from 30 to 20 fps (measured), after live phone tests; AI to confirm 20 to 30 fps input | Zakaria

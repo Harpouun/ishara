@@ -22,8 +22,16 @@ export const CLIPS_BASE_URL = rawClipsUrl.replace(/\/+$/, "");
 export const clipUrl = (glossId: string) => (CLIPS_BASE_URL ? `${CLIPS_BASE_URL}/${glossId}.mp4` : null);
 
 export const CAMERA = {
-  /** Team minimum for recognition. Measured after the stream starts, never requested as a hard `min`. */
+  /** What we ask every camera for. Never sent as a hard `min`: that kills the camera on weak phones. */
   targetFps: 30,
+  /**
+   * The lowest delivered rate we accept. Many phones give 24 to 25 fps indoors (auto-exposure), and the
+   * MoSL training videos are themselves 25 fps, so 30 as a hard floor rejected working phones.
+   */
+  minFps: 20,
+  /** Cameras start slow while auto-exposure settles; frames in this window are not counted. */
+  warmupMs: 600,
+  measureMs: 1_500,
   ideal: { width: 1280, height: 720 },
   fallback: { width: 640, height: 480 },
   trackName: "sign-cam",
@@ -59,6 +67,10 @@ export const TIMING = {
   /** Requests that answer faster than this show no loading state, so the screen does not flicker. */
   loadingDelayMs: 300,
   sentConfirmationMs: 2_400,
+  /** After Stop, how long to wait for the worker to close a sign that was still in progress. */
+  readTimeoutMs: 4_000,
+  /** Recordings stop on their own here: the worker keeps at most about 34 s (1024 frames) per segment. */
+  maxRecordingMs: 30_000,
 } as const;
 
 /** navigator.vibrate patterns: every state change also has a visual cue, vibration is the extra channel. */

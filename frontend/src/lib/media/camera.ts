@@ -86,15 +86,15 @@ export function measureFps(video: HTMLVideoElement): Promise<number | null> {
 }
 
 /**
- * Opens the front camera: tries 720p, then 480p (a lower resolution often unlocks a higher frame rate),
- * keeps whichever delivers more frames, and refuses only when even the better one is under the minimum.
+ * Opens the front camera: tries 720p, 480p, then 360p (a lower resolution often unlocks a higher frame
+ * rate), keeps whichever delivers more frames, and refuses only when even the best is a frozen camera.
  * Each attempt is released before the next, because many phones cannot open the same camera twice.
  */
 export async function startCamera(attach: (stream: MediaStream) => Promise<HTMLVideoElement>): Promise<CameraResult> {
   if (!window.isSecureContext) return { ok: false, failure: "insecure" };
   if (!navigator.mediaDevices?.getUserMedia) return { ok: false, failure: "unknown" };
 
-  const sizes = [CAMERA.ideal, CAMERA.fallback];
+  const sizes = [CAMERA.ideal, CAMERA.fallback, CAMERA.lowest];
   let best: { size: (typeof sizes)[number]; fps: number } | null = null;
   for (const size of sizes) {
     let stream: MediaStream;
@@ -105,11 +105,15 @@ export async function startCamera(attach: (stream: MediaStream) => Promise<HTMLV
       return { ok: false, failure: failureFor(error) };
     }
     const fps = await measureFps(await attach(stream));
-    if (fps === null || fps >= CAMERA.targetFps * 0.95) return { ok: true, stream, fps };
+    // Good enough: stop searching, every extra attempt costs the person a second of black screen.
+    if (fps === null || fps >= CAMERA.targetFps * 0.8) return { ok: true, stream, fps };
+    // A smaller size that brought no real gain means the limit is the light, not the resolution: stop here.
+    const noGain = best !== null && fps < best.fps + 2;
     if (!best || fps > best.fps) best = { size, fps };
-    const isLast = size === sizes[sizes.length - 1];
+    const isLast = size === sizes[sizes.length - 1] || noGain;
     if (isLast && best.size === size && meetsMinimum(fps)) return { ok: true, stream, fps };
     stopStream(stream);
+    if (isLast) break;
   }
 
   if (!best || !meetsMinimum(best.fps)) return { ok: false, failure: "too_slow", fps: best?.fps ?? 0 };

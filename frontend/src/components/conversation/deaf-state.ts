@@ -1,3 +1,4 @@
+import { CAMERA } from "@/lib/settings";
 import type { QualityReason, Recognition, WorkerMessage } from "@/lib/api/types";
 import type { CameraFailure } from "@/lib/i18n/messages";
 
@@ -36,7 +37,7 @@ export interface DeafState {
 export type DeafEvent =
   | { type: "camera_failed"; failure: CameraFailure; fps?: number }
   | { type: "camera_retry" }
-  | { type: "camera_ok" }
+  | { type: "camera_ok"; fps?: number | null }
   | { type: "connected" }
   | { type: "connect_failed" }
   | { type: "worker"; message: WorkerMessage }
@@ -67,7 +68,11 @@ export function deafReducer(state: DeafState, event: DeafEvent): DeafState {
     case "camera_retry":
       return { ...state, phase: { kind: "camera" } };
     case "camera_ok":
-      return { ...state, phase: { kind: "connecting" } };
+      // A slow camera still works; it only earns a hint (more light), never a block.
+      return {
+        quality: event.fps != null && event.fps < CAMERA.goodFps ? { reason: "low_fps", fps: event.fps } : state.quality,
+        phase: { kind: "connecting" },
+      };
     case "connected":
       return phase.kind === "connecting" ? { ...state, phase: { kind: "waiting_worker" } } : state;
     case "connect_failed":

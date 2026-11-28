@@ -25,15 +25,19 @@ export const CAMERA = {
   /** What we ask every camera for. Never sent as a hard `min`: that kills the camera on weak phones. */
   targetFps: 30,
   /**
-   * The lowest delivered rate we accept. Many phones give 24 to 25 fps indoors (auto-exposure), and the
-   * MoSL training videos are themselves 25 fps, so 30 as a hard floor rejected working phones.
+   * Below this the camera is frozen or broken: the only case we block. Laptop webcams and phones in dim
+   * rooms often settle at 15 fps (auto-exposure lengthens each frame), and they must still be usable.
    */
-  minFps: 20,
+  minFps: 10,
+  /** Under this rate recording still works, with a quiet hint that more light helps. Training data is 25 fps. */
+  goodFps: 20,
   /** Cameras start slow while auto-exposure settles; frames in this window are not counted. */
   warmupMs: 600,
   measureMs: 1_500,
   ideal: { width: 1280, height: 720 },
   fallback: { width: 640, height: 480 },
+  /** Last try: small frames are the most likely to keep a high rate on a weak webcam. */
+  lowest: { width: 640, height: 360 },
   trackName: "sign-cam",
   maxBitrate: 2_500_000,
 } as const;

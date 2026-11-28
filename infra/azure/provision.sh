@@ -127,6 +127,9 @@ create_app() {
     --user-assigned "$PULL_ID_RES" -o none
 }
 
+DEV_API_NEW=1
+exists az containerapp show -g "$RG" -n ishara-api-dev && DEV_API_NEW=0
+
 for stage in dev prod; do
   api="ishara-api-${stage}"; web="ishara-web-${stage}"; worker="ishara-worker-${stage}"
   step "Apps $api, $web and $worker"
@@ -140,15 +143,19 @@ for stage in dev prod; do
   az containerapp secret set -g "$RG" -n "$api" --secrets "azure-speech-key=${SPEECH_KEY}" -o none
 done
 
-step "Dev API settings (real Azure Speech; LiveKit, LLM and TTS mocked until their keys exist)"
-az containerapp update -g "$RG" -n ishara-api-dev -o none --set-env-vars \
-  APP_ENV=dev \
-  MOCK_PROVIDERS=livekit,llm,tts \
-  "CORS_ORIGINS=https://ishara-web-dev.${DOMAIN}" \
-  TRUSTED_PROXY_HOPS=1 \
-  "AZURE_SPEECH_REGION=${SPEECH_LOCATION}" \
-  AZURE_SPEECH_KEY=secretref:azure-speech-key \
-  "CLIPS_BASE_URL=${BLOB}/clips"
+# Only on a new app: once configure.sh has switched providers to real keys, a re-run here must not
+# put the mocks back.
+if [ "$DEV_API_NEW" = 1 ]; then
+  step "Dev API settings (real Azure Speech; LiveKit, LLM and TTS mocked until their keys exist)"
+  az containerapp update -g "$RG" -n ishara-api-dev -o none --set-env-vars \
+    APP_ENV=dev \
+    MOCK_PROVIDERS=livekit,llm,tts \
+    "CORS_ORIGINS=https://ishara-web-dev.${DOMAIN}" \
+    TRUSTED_PROXY_HOPS=1 \
+    "AZURE_SPEECH_REGION=${SPEECH_LOCATION}" \
+    AZURE_SPEECH_KEY=secretref:azure-speech-key \
+    "CLIPS_BASE_URL=${BLOB}/clips"
+fi
 
 # A user-assigned managed identity with federated credentials, not an app registration: student
 # tenants do not let members register applications, and the identity needs only Azure RBAC.

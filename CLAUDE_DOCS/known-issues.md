@@ -25,6 +25,8 @@
 | 10 | Medium | **`vocab.json` shape assumed** as an array of `{"index","gloss_id","gloss"}` | `backend/app/services/vocab.py`, `ai/` export | Fatih to confirm or change the export; the API refuses to start on a mismatch |
 | 11 | Medium | **"Temperature 0" cannot be sent to Claude Haiku 5.5** (400 on non-default sampling); replaced by schema-constrained output (ADR-010) | `security.md`, `backend/CLAUDE.md` | Fatih to approve ADR-010 and update both rule lines |
 | 12 | Medium | **Browser token has `canSubscribe: false`** (minimum grant for counter mode); worker data messages are expected to arrive regardless | `backend/app/services/livekit.py` | Confirm `worker.ready` reaches the browser on the dev LiveKit project; if not, enable subscribe and record why |
+| 14 | Medium | **Dev runs LiveKit, the LLM and TTS as mocks** until their keys exist (`MOCK_PROVIDERS=livekit,llm,tts` on `ishara-api-dev`). Contexts, phrases and real Azure speech to text work; the camera flow cannot connect to LiveKit | Azure dev environment | Add each key as a Container Apps secret and drop it from `MOCK_PROVIDERS` |
+| 15 | Low | **`frontend/staticwebapp.config.json` is no longer used.** Its headers now live in `infra/web/security-headers.conf` (ADR-011) | `frontend/`, `infra/web/` | Zakaria to remove the file; header changes go in `infra/web/` |
 | 13 | Low | **`requirements.lock` was generated on Windows** and omits Linux-only extras such as `uvloop`; uvicorn falls back to asyncio | `backend/requirements.lock` | Regenerate on Linux in CI when the workflow lands |
 
 ---
@@ -60,6 +62,7 @@
 ---
 
 ## Change Log
+- 2026-11-28 05:30 UTC | Added #14 (dev mocks) and #15 (Static Web Apps config unused) | Haroun (feat/be-api)
 - 2026-11-28 03:30 UTC | `public` context added to the supported list, approved by Fatih | Haroun (feat/be-api) |
 - 2026-11-28 02:10 UTC | Added #8 to #13 from the backend build (fast transcription locale, missing prompts, vocab shape, temperature, subscribe grant, lockfile platform) | Haroun (feat/be-api)
 - 2026-11-28 00:50 UTC | 30 fps rule clarified (measure, never hard min) | Fatih review

@@ -1,0 +1,60 @@
+# Points an API environment at a model version already uploaded to Blob models/<version>/.
+# The API reloads vocab.json on the new revision; the worker follows the same MODEL_VERSION.
+name: release-model
+
+on:
+  workflow_dispatch:
+    inputs:
+      stage:
+        description: Environment
+        type: choice
+        options: [dev, prod]
+        default: dev
+      model_version:
+        description: Model version, e.g. isolated-a-0.3 (files in models/<version>/)
+        type: string
+        required: true
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: ${{ inputs.stage }}
+    env:
+      STAGE: ${{ inputs.stage }}
+      MODEL_VERSION: ${{ inputs.model_version }}
+      RG: ${{ vars.AZURE_RG }}
+      DOMAIN: ${{ vars.ACA_DOMAIN }}
+      STORAGE: ${{ vars.STORAGE_ACCOUNT }}
+    steps:
+      - name: Check the version and its files
+        run: |
+          [[ "$MODEL_VERSION" =~ ^[a-z0-9][a-z0-9.-]{0,47}$ ]] || { echo "invalid model_version" >&2; exit 1; }
+          VOCAB_URL="https://$STORAGE.blob.core.windows.net/models/$MODEL_VERSION/vocab.json"
+          curl -fsS "$VOCAB_URL" | python3 -c 'import json,sys; v=json.load(sys.stdin); assert isinstance(v, list) and len(v) > 2, "vocab.json has no signs"'
+          echo "VOCAB_URL=$VOCAB_URL" >> "$GITHUB_ENV"
+
+      - uses: azure/login@7184910d9eb2b1c5e48f7073824a90609bb9b6d6 # v2.3.1
+        with:
+          client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+
+      - name: Point the API at the model
+        run: |
+          az containerapp update -g "$RG" -n "ishara-api-$STAGE" -o none \
+            --set-env-vars "MODEL_VERSION=$MODEL_VERSION" "VOCAB_URL=$VOCAB_URL"
+
+      - name: Confirm the API serves it
+        run: |
+          for attempt in $(seq 1 30); do
+            served=$(curl -fsS "https://ishara-api-$STAGE.$DOMAIN/api/v1/health" | python3 -c 'import json,sys; print(json.load(sys.stdin)["model_version"])' || true)
+            [ "$served" = "$MODEL_VERSION" ] && exit 0
+            sleep 10
+          done
+          echo "API is not reporting $MODEL_VERSION" >&2
+          exit 1

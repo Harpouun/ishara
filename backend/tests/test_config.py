@@ -12,9 +12,13 @@ def test_wildcard_cors_rejected() -> None:
         make_settings(cors_origins="*")
 
 
-def test_mock_only_in_local() -> None:
-    with pytest.raises(ValidationError, match="only allowed with APP_ENV=local"):
-        make_settings(app_env="dev")
+def test_mock_refused_in_prod() -> None:
+    with pytest.raises(ValidationError, match="not allowed with APP_ENV=prod"):
+        make_settings(app_env="prod")
+
+
+def test_mock_allowed_in_dev() -> None:
+    assert make_settings(app_env="dev", mock_providers="1").mock_providers
 
 
 def test_real_mode_requires_provider_settings() -> None:

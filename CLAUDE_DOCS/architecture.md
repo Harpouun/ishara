@@ -111,6 +111,39 @@ frame (RGB, 30fps)
 - Training data and the server pass through the same `ishara.features` code. The MSL dataset's own .npy keypoints are not used directly: they lack face points and come from a different extractor. Features are re-extracted from the source videos.
 - Models export to ONNX with fixed input shapes, plus `vocab.json` (API shape: 0 blank, 1 false start, signs from 2) and `manifest.json` (model type, input shape, feature version, confidence threshold, held-out metrics, credits). `ishara.recognise.Recogniser` refuses a model whose feature version or feature size differs from the installed `ishara` package. See ADR-011.
 
+### Worker as built (`worker/`)
+
+```
+python -m worker dev|start   (worker/__main__.py)
+  config.Settings from env -> models.model_artifacts:
+     download manifest.json, check model_version + feature_version against ishara  (else exit MODEL_LOAD_FAILED)
+     download vocab.json, recogniser-<v>.onnx, holistic_landmarker.task (sha256 from the manifest)
+     load ishara.recognise.Recogniser once as a check, then register with LiveKit as LIVEKIT_AGENT_NAME
+  job process prewarm: Recogniser + recognition thread pool (2 threads)
+  per dispatched room (agent.RoomSession):
+     dispatch metadata {"context"} validated; connect with auto-subscribe off
+     worker.ready to every participant as it joins
+     subscribe only to the first video track named sign-cam; a re-published sign-cam (camera retry) is picked up again
+     rtc.VideoStream(RGB24, ring buffer of 2) -> pipeline.SignPipeline.offer(rgb, capture time, rotation)
+        (drops the oldest frame when full; pixels passed on as received, never rotated or resized here)
+  pipeline.SignPipeline (one per sign-cam stream):
+     one extraction thread per stream (MediaPipe VIDEO mode is stateful):
+        ishara HolisticExtractor(rgb, ts_ms, rotation_deg) turns the frame upright
+        -> ishara PauseSegmenter (durations in seconds; 1024-frame cap per message lives there)
+     each Sign -> Recogniser.recognise_sign on the shared pool
+     one ordered result loop: signing.started, recognition.partial per sign, signing.ended, recognition.final
+     every Recognition validated against the contract model before it is sent; topic ishara, reliable
+     effective fps over 2 s < MIN_FPS -> quality.warning low_fps (throttled to one per 10 s)
+     extraction or recognition failure -> error PIPELINE_FAILED, segment discarded, stream continues
+  browser data: only v=1 control.* passes validation (control.reset discards the segment, control.context updates
+  the session context); anything else is dropped and logged by type only
+```
+
+- Timestamps (`t`, segmenter time) are seconds since the worker joined the room, taken from each frame's capture timestamp (`pipeline.CaptureClock`: anchored to the receive clock on the first frame, and again when a restarted track's timestamps go backwards, so time never moves back). The segmenter's thresholds are durations, so measuring them on capture time keeps network jitter from splitting or merging signs. MediaPipe gets strictly increasing milliseconds derived from them.
+- Rotation comes from `VideoFrameEvent.rotation` (0, 90, 180, 270) and is applied only inside `ishara.features`, so training and serving share one preprocessing path.
+- Logs carry room, segment id, timings, model version, dropped-frame counts and exception types. Never glosses, keypoints or exception messages (validation errors quote their input).
+- The context is held per session but not used by the recogniser: the vocabulary is the same for every context today.
+
 ---
 
 ## Deployment
@@ -122,7 +155,7 @@ Everything runs in resource group `ishara-rg`, region `spaincentral` (ADR-014). 
 | Front end | Container App `ishara-web-dev` / `ishara-web-prod`: static export served by nginx (`infra/web/`) | `deploy` workflow: `dev` to dev, `main` to prod |
 | API | Container App `ishara-api-dev` / `ishara-api-prod` (`backend/Dockerfile`) | Same workflow |
 | Images | Azure Container Registry `isharaacr<suffix>`, built with Docker on the Actions runner without attestations (ACR Tasks are not permitted on Azure for Students), pulled with the pull-only token `ishara-apps`, whose scope map `ishara-pull` reads `ishara-api`, `ishara-web` and `ishara-worker` (the Express environment rejects identity pulls) | Tagged with the commit SHA |
-| Worker | Container App `ishara-worker-dev` / `ishara-worker-prod` (`worker/Dockerfile`, CPU: `DEVICE=cpu`): no ingress, it dials out to LiveKit Cloud; 2 vCPU and 4 GiB for MediaPipe and ONNX at 30 fps; one replica always running, also the maximum (no HTTP scale rule without ingress). A GPU host stays the lead's call (ADR-002) | Same workflow |
+| Worker | Container App `ishara-worker-dev` / `ishara-worker-prod` from `worker/Dockerfile` (python:3.11-slim, CPU onnxruntime, non-root, `python -m worker start`, health check on 8081), built from the repo root, `DEVICE=cpu`: no ingress, it dials out to LiveKit Cloud; 2 vCPU and 4 GiB for MediaPipe and ONNX at 30 fps; one replica always running, also the maximum (no HTTP scale rule without ingress). A GPU host stays the lead's call (ADR-002) | Same workflow |
 | LiveKit | LiveKit Cloud, one project per environment | Manual config |
 | Clips, models | Storage `isharastore<suffix>`: `clips/<gloss_id>.mp4`, `models/<version>/vocab.json` (public read) | `python -m ishara.deploy` by the AI lead; never by CI on pull requests |
 | Speech | Cognitive Services `ishara-speech` (F0) in `germanywestcentral`: Speech is not offered in Spain Central | Key stored as Container Apps secret `azure-speech-key` |
@@ -187,8 +220,10 @@ Full requirements in `security.md`.
 
 ## Change Log
 - 2026-11-28 16:17 UTC | Deployment: worker runs as Container App `ishara-worker-<stage>` on CPU (no ingress), built and rolled by the deploy workflow, configured by configure.sh | Haroun (feat/infra-configure)
+- 2026-11-28 16:12 UTC | Worker adapted to the timed segmenter and upright frames: capture-time clock, frame rotation passed to ishara, worker no longer subsamples frames | Haroun (feat/wk-plumbing)
 - 2026-11-28 15:10 UTC | Images pulled with a pull-only ACR token; deploy-app.sh handles an app's first switch to the registry | Haroun (fix/ci-registry-token)
 - 2026-11-28 15:10 UTC | Segmenter thresholds in seconds; frames turned upright before detection | Fatih (feat/ai-recogniser, worker questions from Haroun)
+- 2026-11-28 14:50 UTC | Worker as built: start-up model checks, sign-cam subscription, threaded pipeline with bounded queues, ordered data-channel output, Docker image | Haroun (feat/wk-plumbing)
 - 2026-11-28 14:30 UTC | Deployment: configure.sh turns provider keys and the model version into a configured environment | Haroun (feat/infra-configure)
 - 2026-11-28 13:46 UTC | Front end: sign-pause rhythm notice at the start of each conversation (OK to continue), reminder while recording | Zakaria
 - 2026-11-28 13:45 UTC | Blob layout for model folders and clips; deploy script | Fatih (feat/ai-recogniser)

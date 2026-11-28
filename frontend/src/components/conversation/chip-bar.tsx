@@ -162,13 +162,13 @@ function Badge({ kind }: { kind: "doubt" | "check" }) {
   );
 }
 
-/** Signs seen so far while the person is still signing: read-only, quiet, in arrival order. */
-export function PartialChips({ recognition }: { recognition: Recognition }) {
+/** Signs seen so far while the person is still recording: read-only, quiet, in arrival order. */
+export function PartialChips({ signs }: { signs: RecognizedSign[] }) {
   return (
     <ol className="flex flex-wrap gap-2" aria-hidden>
       <AnimatePresence initial={false}>
-        {recognition.signs.map((sign) => (
-          <motion.li key={sign.index} initial={{ opacity: 0, scale: 0.9 }} animate={{ opacity: 0.75, scale: 1 }} transition={{ duration: 0.2 }}>
+        {signs.map((sign, i) => (
+          <motion.li key={`${i}-${sign.gloss_id}`} initial={{ opacity: 0, scale: 0.9 }} animate={{ opacity: 0.75, scale: 1 }} transition={{ duration: 0.2 }}>
             <SignTile glossId={sign.gloss_id} gloss={sign.gloss} />
           </motion.li>
         ))}

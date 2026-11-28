@@ -16,9 +16,9 @@ import type { MicFailure } from "@/lib/i18n/messages";
 import { createWorkerLink, type WorkerLink } from "@/lib/livekit/link";
 import { startCamera, stopStream } from "@/lib/media/camera";
 import { RecorderError, startRecording, type Recording } from "@/lib/media/recorder";
-import { LIMITS, TIMING } from "@/lib/settings";
+import { LIMITS, MOCK_MODE, TIMING } from "@/lib/settings";
 import type { Conversation } from "@/lib/state/app-state";
-import { confirmedRecognition, deafReducer, initialDeafState } from "./deaf-state";
+import { CAN_RECORD, confirmedRecognition, deafReducer, initialDeafState } from "./deaf-state";
 
 export type HearingMessage =
   | { kind: "translation"; text: string; uncertain: string[] }
@@ -44,6 +44,9 @@ export interface Reply {
 
 export type Phrases = { kind: "loading" } | { kind: "ready"; phrases: Phrase[] } | { kind: "failed" };
 
+/** Whose turn the screen is showing: the deaf person recording, or the staff member reading and replying. */
+export type View = "deaf" | "hearing";
+
 export function useConversation(conversation: Conversation, uiLang: Lang, videoRef: RefObject<HTMLVideoElement | null>) {
   const { session, context, outputLang } = conversation;
   const [deaf, dispatch] = useReducer(deafReducer, initialDeafState);
@@ -55,6 +58,7 @@ export function useConversation(conversation: Conversation, uiLang: Lang, videoR
   const [expired, setExpired] = useState(false);
   const [speechLang, setSpeechLang] = useState<SpeechLang>(LANG_META[outputLang].speech);
   const [cameraAttempt, setCameraAttempt] = useState(0);
+  const [view, setView] = useState<View>("deaf");
 
   const linkRef = useRef<WorkerLink | null>(null);
   const recordingRef = useRef<Recording | null>(null);
@@ -67,9 +71,6 @@ export function useConversation(conversation: Conversation, uiLang: Lang, videoR
     let stream: MediaStream | null = null;
     const link = createWorkerLink(session, {
       onMessage(m) {
-        if (m.type === "signing.started") vibrate("signingStarted");
-        if (m.type === "signing.ended") vibrate("signingEnded");
-        if (m.type === "recognition.final") vibrate("messageArrived");
         dispatch({ type: "worker", message: m });
       },
       onLost: () => dispatch({ type: "lost" }),
@@ -137,6 +138,20 @@ export function useConversation(conversation: Conversation, uiLang: Lang, videoR
     setPhrasesAttempt((n) => n + 1);
   }, []);
 
+  // Stop pressed mid-sign: give the worker a moment to close it, then go on with what was recognised.
+  useEffect(() => {
+    if (deaf.phase.kind !== "reading") return;
+    const id = setTimeout(() => dispatch({ type: "read_timeout" }), TIMING.readTimeoutMs);
+    return () => clearTimeout(id);
+  }, [deaf.phase.kind]);
+
+  // A recording left running stops on its own before the worker's segment limit.
+  useEffect(() => {
+    if (deaf.phase.kind !== "recording") return;
+    const id = setTimeout(() => dispatch({ type: "record_stop" }), TIMING.maxRecordingMs);
+    return () => clearTimeout(id);
+  }, [deaf.phase.kind]);
+
   useEffect(() => {
     if (deaf.phase.kind !== "sent") return;
     const id = setTimeout(() => dispatch({ type: "sent_shown" }), TIMING.sentConfirmationMs);
@@ -193,6 +208,7 @@ export function useConversation(conversation: Conversation, uiLang: Lang, videoR
       // Text first, voice second: the hearing person reads before the audio starts.
       setMessage({ kind: "translation", text, uncertain });
       dispatch({ type: "sent", text: translation[uiLang] ?? glosses.join(" ") });
+      setView("hearing");
       void speak(text);
     } catch (error) {
       if (asApiError(error).code === "LLM_FAILED") {
@@ -200,6 +216,7 @@ export function useConversation(conversation: Conversation, uiLang: Lang, videoR
         setMessage({ kind: "glosses", glosses });
         setVoice("unavailable");
         dispatch({ type: "sent", text: glosses.join(" ") });
+        setView("hearing");
       } else {
         dispatch({ type: "send_failed" });
       }
@@ -211,11 +228,29 @@ export function useConversation(conversation: Conversation, uiLang: Lang, videoR
     dispatch({ type: "redo" });
   }, []);
 
+  const recordStart = useCallback(() => {
+    if (!CAN_RECORD.has(deaf.phase.kind)) return;
+    const link = linkRef.current;
+    // Start from a clean segment: anything the worker had half-read before Record is discarded.
+    void link?.send({ v: 1, type: "control.reset", data: {} });
+    dispatch({ type: "record_start", at: Date.now() });
+    setReply(null);
+    vibrate("signingStarted");
+    // Demo mode has no worker: Record plays the contract's example message as if it had been signed.
+    if (MOCK_MODE) link?.simulateSigning?.();
+  }, [deaf.phase.kind]);
+
+  const recordStop = useCallback(() => {
+    dispatch({ type: "record_stop" });
+    vibrate("signingEnded");
+  }, []);
+
   const showPhrase = useCallback(
     (phrase: Phrase) => {
       const text = phrase[outputLang];
       setMessage({ kind: "phrase", text });
       dispatch({ type: "sent", text: phrase[uiLang] });
+      setView("hearing");
       vibrate("messageArrived");
       void speak(text);
     },
@@ -231,6 +266,8 @@ export function useConversation(conversation: Conversation, uiLang: Lang, videoR
       } catch {
         setReply({ transcript: text, status: "failed", gloss: null });
       }
+      // The reply is the deaf person's to watch: hand the screen back to them.
+      setView("deaf");
       vibrate("messageArrived");
     },
     [context.id],
@@ -287,7 +324,11 @@ export function useConversation(conversation: Conversation, uiLang: Lang, videoR
     expired,
     speechLang,
     setSpeechLang,
+    view,
+    setView,
     actions: {
+      recordStart,
+      recordStop,
       send,
       redo,
       showPhrase,
@@ -302,7 +343,6 @@ export function useConversation(conversation: Conversation, uiLang: Lang, videoR
         dispatch({ type: "camera_retry" });
         setCameraAttempt((n) => n + 1);
       },
-      simulateSigning: () => linkRef.current?.simulateSigning?.(),
       close: () => {
         void linkRef.current?.close();
       },

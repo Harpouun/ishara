@@ -56,6 +56,20 @@ const ICONS: Record<string, React.ReactNode> = {
       <rect x="26" y="48" width="12" height="12" rx="1.5" fill="#f2eee5" />
     </>
   ),
+  // Public place: a group of people on a street-sign plate, for anywhere that is not a specific office.
+  people: (
+    <>
+      <rect x="4" y="4" width="56" height="56" rx="14" fill="#0f766e" />
+      <g fill="#fff">
+        <circle cx="21" cy="22" r="5.5" />
+        <circle cx="43" cy="22" r="5.5" />
+        <circle cx="32" cy="18" r="6.5" />
+        <path d="M11 47 C11 37 16 31 21 31 C24 31 26 32 27 34 C24 37 23 41 23 47 Z" />
+        <path d="M53 47 C53 37 48 31 43 31 C40 31 38 32 37 34 C40 37 41 41 41 47 Z" />
+        <path d="M21 51 C21 38 26 28 32 28 C38 28 43 38 43 51 Z" />
+      </g>
+    </>
+  ),
   shield: (
     <>
       <path d="M32 4 L56 12 V30 C56 45 45 55 32 60 C19 55 8 45 8 30 V12 Z" fill="#1f3f8f" />

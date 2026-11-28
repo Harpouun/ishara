@@ -26,7 +26,7 @@ Python 3.11, NumPy, MediaPipe (pose, hands, face landmarks), PyTorch, ONNX + ONN
 - Report accuracy (isolated) or sign error rate (continuous) **only on held-out signers**. Every reported number states the split, the vocabulary size and the model version. MSL has no signer ids: its numbers are leave-one-clip-out and must say so.
 - Seeds fixed; configs in `configs/*.yaml`; each run writes its config, metrics and git SHA to `AI_RUNS_DIR`.
 - Export: ONNX with fixed input shapes, `vocab.json`, `manifest.json` (model type, input shape, feature version, confidence threshold, held-out metrics, dataset credits). `python -m ishara.export --check` must pass parity against PyTorch.
-- Model: one encoder (64 x FEATURE_DIM, 3 depthwise Conv1D blocks + 2 Transformer layers, 256-d unit embedding) recognising signs by cosine to MSL reference clips; pause segmenter between signs; CTC deferred. See ADR-009. No synthetic or self-recorded data.
+- Model: one encoder (64 x FEATURE_DIM, 3 depthwise Conv1D blocks + 2 Transformer layers, 256-d unit embedding) recognising signs by cosine to MSL reference clips; pause segmenter between signs; CTC deferred. See ADR-011. No synthetic or self-recorded data.
 - The worker imports only the runtime: `ishara.features.extract.HolisticExtractor`, `ishara.segment.PauseSegmenter`, `ishara.recognise.Recogniser` (numpy, onnxruntime, mediapipe; no torch).
 - LLM prompts for `/translate` and `/gloss` live in `backend/app/prompts/` (versioned files); Fatih owns their content.
 

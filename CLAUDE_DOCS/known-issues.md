@@ -13,13 +13,15 @@
 
 | # | Severity | Issue | Area | Notes |
 |---|---|---|---|---|
-| 1 | High | **Training data is thin.** Team decision: public datasets only. MSL (Maarouf) has about 1.1 clips per label; MoSL (Ben Zaid) videos are not on Mendeley (labels only). Few signs have enough examples to generalise to a new signer | `ai/` | Task for AI: count examples per gloss after preparation, pick the vocabulary by count, report held-out accuracy by Sat 14:00. Lead decides then whether to add team recordings |
+| 1 | High | **MoSL data is thin.** Public datasets only. MSL (Maarouf, Mendeley v1 zip) gives 1,029 single-word clips for 913 glosses; only 124 glosses have 2+ clips. MoSL (Ben Zaid) videos are not distributed (CSV only). Accuracy on MSL, 12 signs: 53% top-1; the top-3 chips and the confirm step carry the demo | `ai/` | Vocabulary limited to 12 signs (`ai/configs/vocab-v1.json`). Next: request the MoSL videos from Ben Zaid et al.; `ai/reports/vocab_counts.csv` lists every gloss |
 | 2 | High | **GPU host not chosen.** Worker cannot be deployed with GPU until Fatih decides | `worker/`, infra | Worker image must run on CPU (`DEVICE=cpu`) so local dev and a CPU fallback work |
-| 3 | Medium | **Face keypoints absent from MSL .npy files** | `ai/` | Re-extract all features from source videos with `ishara.features` (also removes extractor mismatch) |
-| 4 | Medium | **No held-out signer outside the dataset.** Dataset signers are unidentified in MSL | `ai/` | Task for AI: define the held-out split by source video/signer where metadata allows; document the split in `decisions.md` |
+| 4 | Medium | **No held-out MoSL signer.** MSL signers are unidentified, so MSL numbers are leave-one-clip-out, not guaranteed held-out signer | `ai/` | Unseen-signer numbers come from the other sign languages (`ishara.eval --test minds`). Every MSL number says so |
 | 5 | Medium | **Clip library rights.** MSL clips were collected from online videos | `ai/`, `frontend/` | CC BY 4.0 credit in the app's About screen and README; check original sources before any public deployment beyond the demo |
 | 6 | Low | **Name overlap** with Isharatech (Cadi Ayyad) | pitch | Team kept "Ishara". The pitch acknowledges Isharatech by name |
 | 7 | Low | **Darija STT quality unknown** (Azure `ar-MA`) | `backend/` | Typed input is the fallback path in the UI |
+| 8 | Medium | **Signs must be separated by a brief hands-down pause.** Continuous signing without pauses is not separated (lab: 77% sign error rate) | `ai/`, `frontend/` | UI instruction "lower your hands after each sign" (Zakaria). CTC once continuous MoSL data exists |
+| 9 | Medium | **Pre-training data licences unconfirmed** (KSL, MINDS-Libras, LIBRAS-UFOP, INCLUDE-50 via Hugging Face) | `ai/` | Fine for the demo; confirm before public release; credits in the model manifest |
+| 10 | High | **Worker not implemented.** No service loads the recogniser yet | `worker/` | `ishara.features`, `ishara.segment`, `ishara.recognise` are ready to import (see `ai/CLAUDE.md`) |
 
 ---
 
@@ -54,5 +56,6 @@
 ---
 
 ## Change Log
+- 2026-11-28 13:30 UTC | #1 updated with real counts and accuracy; #3 fixed (features re-extracted from MSL videos); #4 reworded; added #8 pause requirement, #9 pre-training licences, #10 worker missing | Fatih (feat/ai-recogniser)
 - 2026-11-28 00:50 UTC | 30 fps rule clarified (measure, never hard min) | Fatih review
 - 2026-11-28 00:30 UTC | Initial issues, intentional decisions and deferred list from team decisions D1 to D15 | Fatih

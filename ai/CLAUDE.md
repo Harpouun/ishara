@@ -22,20 +22,23 @@ Python 3.11, NumPy, MediaPipe (pose, hands, face landmarks), PyTorch, ONNX + ONN
 ## Rules
 
 - `src/ishara/features/` is a **sensitive surface**: any change bumps `__feature_version__` and requires re-exporting models. Confirm before changing it.
-- Features per frame: pose 33 + hands 2x21 + `FACE_POINTS` subset, centred on the shoulder midpoint (pose 11, 12), scaled by shoulder width, missing hand = zeros, positions + velocities. `FEATURE_DIM` is computed, never typed by hand.
-- Report accuracy (isolated) or sign error rate (continuous) **only on held-out signers**. Every reported number states the split, the vocabulary size and the model version.
+- Features per frame: pose 33 + hands 2x21 + `FACE_POINTS` subset, centred on the shoulder midpoint (pose 11, 12), scaled by shoulder width, hands also wrist-centred and palm-scaled, missing hand = zeros + presence flag, positions + velocities. Pose keeps points 0..24 (legs are guessed when off-screen); `FACE_POINTS` has 27 points. `FEATURE_DIM` (716) is computed, never typed by hand.
+- Report accuracy (isolated) or sign error rate (continuous) **only on held-out signers**. Every reported number states the split, the vocabulary size and the model version. MSL has no signer ids: its numbers are leave-one-clip-out and must say so.
 - Seeds fixed; configs in `configs/*.yaml`; each run writes its config, metrics and git SHA to `AI_RUNS_DIR`.
 - Export: ONNX with fixed input shapes, `vocab.json`, `manifest.json` (model type, input shape, feature version, confidence threshold, held-out metrics, dataset credits). `python -m ishara.export --check` must pass parity against PyTorch.
-- Models: sliding-window classifier with a "no sign" class; isolated model A (64 x FEATURE_DIM, Conv1D + 2 Transformer layers, BiGRU baseline) with DTW nearest-neighbour fallback; CTC model B (up to 1024 frames, vocab 0 = blank, 1 = `<fs>`, synthetic sentences from chained isolated clips). See ADR-004.
+- Model: one encoder (64 x FEATURE_DIM, 3 depthwise Conv1D blocks + 2 Transformer layers, 256-d unit embedding) recognising signs by cosine to MSL reference clips; pause segmenter between signs; CTC deferred. See ADR-009. No synthetic or self-recorded data.
+- The worker imports only the runtime: `ishara.features.extract.HolisticExtractor`, `ishara.segment.PauseSegmenter`, `ishara.recognise.Recogniser` (numpy, onnxruntime, mediapipe; no torch).
 - LLM prompts for `/translate` and `/gloss` live in `backend/app/prompts/` (versioned files); Fatih owns their content.
 
 ## Structure (target)
 
 ```
-src/ishara/features/     extract.py, normalise.py, FACE_POINTS, FEATURE_DIM, __feature_version__
-src/ishara/segment/      hands-up/down segmenter
-src/ishara/models/       sliding.py, isolated.py, dtw.py, ctc.py
-src/ishara/data/         prepare.py (videos -> features), splits.py (held-out signers), synth.py (chained sentences)
+src/ishara/config.py     every tunable constant
+src/ishara/features/     layout.py, extract.py, normalise.py, FACE_POINTS, FEATURE_DIM, __feature_version__
+src/ishara/segment/      pause.py (hands-down pause segmenter)
+src/ishara/models/       encoder.py (Encoder, CosFace, PrototypeRecogniser)
+src/ishara/data/         hf_landmarks.py, msl.py, packed.py, augment.py
+src/ishara/recognise.py  runtime for the worker (ONNX -> contract recognition JSON)
 src/ishara/train.py, eval.py, export.py
 configs/                 *.yaml
 reports/                 vocab_counts.csv, eval summaries (small text files only)
@@ -44,4 +47,4 @@ tests/                   feature shape and normalisation tests, export parity te
 
 ## Verify
 
-`ruff check . && pytest`. For feature or model changes: run `python -m ishara.eval --heldout <id>` and paste the metric line into the PR. For exports: `python -m ishara.export --check`.
+`ruff check . && pytest`. For feature or model changes: run `python -m ishara.eval --run <dir> --test minds|msl` and paste the metric lines into the PR. For exports: `python -m ishara.export --check ...`.

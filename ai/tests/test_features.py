@@ -1,0 +1,44 @@
+import numpy as np
+import pytest
+
+from helpers import frame
+from ishara.config import WINDOW_FRAMES
+from ishara.features import FEATURE_DIM, K, features, model_input
+from ishara.features.layout import LEFT_HAND_START, RIGHT_HAND_START
+
+
+def clip(rng, n=20, **kw):
+    return np.stack([frame(True, rng, **kw) for _ in range(n)])
+
+
+def test_feature_dim_is_computed_and_stable():
+    assert features(np.zeros((3, K, 3), np.float32)).shape[1] == FEATURE_DIM
+    assert FEATURE_DIM == 716
+
+
+def test_invariant_to_camera_position_and_distance():
+    a = clip(np.random.default_rng(0))
+    b = clip(np.random.default_rng(0), shift=0.1, scale=1.3)
+    assert np.allclose(features(a), features(b), atol=1e-4)
+
+
+def test_missing_hand_is_zero_with_flag_off():
+    raw = clip(np.random.default_rng(1))
+    raw[:, LEFT_HAND_START:RIGHT_HAND_START] = np.nan
+    f = features(raw)
+    assert np.isfinite(f).all()
+    pos = f[:, : FEATURE_DIM // 2]
+    assert (pos[:, -2] == 0).all() and (pos[:, -1] == 1).all()  # left absent, right present
+
+
+def test_rejects_wrong_layout():
+    with pytest.raises(ValueError):
+        features(np.zeros((5, K + 1, 3), np.float32))
+
+
+def test_model_input_masks_padding_and_resamples_long_signs():
+    rng = np.random.default_rng(2)
+    x, m = model_input(clip(rng, n=10))
+    assert x.shape == (WINDOW_FRAMES, FEATURE_DIM) and m.sum() == 10 and not x[10:].any()
+    x, m = model_input(clip(rng, n=200))
+    assert m.all()

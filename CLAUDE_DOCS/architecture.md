@@ -119,7 +119,7 @@ Everything runs in resource group `ishara-rg`, region `spaincentral` (ADR-014). 
 |---|---|---|
 | Front end | Container App `ishara-web-dev` / `ishara-web-prod`: static export served by nginx (`infra/web/`) | `deploy` workflow: `dev` to dev, `main` to prod |
 | API | Container App `ishara-api-dev` / `ishara-api-prod` (`backend/Dockerfile`) | Same workflow |
-| Images | Azure Container Registry `isharaacr<suffix>`, built with Docker on the Actions runner (ACR Tasks are not permitted on Azure for Students), pulled by managed identity `ishara-acr-pull` | Tagged with the commit SHA |
+| Images | Azure Container Registry `isharaacr<suffix>`, built with Docker on the Actions runner without attestations (ACR Tasks are not permitted on Azure for Students), pulled with the pull-only token `ishara-apps` (the Express environment rejects identity pulls) | Tagged with the commit SHA |
 | Worker | Not deployed yet. Docker image; GPU host chosen by Fatih. CPU locally until then | |
 | LiveKit | LiveKit Cloud, one project per environment | Manual config |
 | Clips, models | Storage `isharastore<suffix>`: `clips/<gloss_id>.mp4`, `models/<version>/vocab.json` (public read) | `python -m ishara.deploy` by the AI lead; never by CI on pull requests |
@@ -182,6 +182,7 @@ Full requirements in `security.md`.
 ---
 
 ## Change Log
+- 2026-11-28 15:10 UTC | Images pulled with a pull-only ACR token; deploy-app.sh handles an app's first switch to the registry | Haroun (fix/ci-registry-token)
 - 2026-11-28 13:46 UTC | Front end: sign-pause rhythm notice at the start of each conversation (OK to continue), reminder while recording | Zakaria
 - 2026-11-28 13:45 UTC | Blob layout for model folders and clips; deploy script | Fatih (feat/ai-recogniser)
 - 2026-11-28 13:30 UTC | Recognition pipeline replaced with the implemented one: pause segmenter + embedding recogniser with prototypes (ADR-011) | Fatih (feat/ai-recogniser)

@@ -94,9 +94,11 @@ No database. All state is per conversation and in memory.
 
 ```
 frame (RGB, 30fps)
-  -> ishara.features.extract.HolisticExtractor: pose 0..24 + face subset (27) + left hand 21 + right hand 21
+  -> ishara.features.extract.HolisticExtractor(rgb, ts_ms, rotation_deg): frame turned upright from its rotation
+       metadata, then pose 0..24 + face subset (27) + left hand 21 + right hand 21
   -> ishara.segment.PauseSegmenter: wrist above the rest line = signing;
-       ~0.27 s hands down closes one sign, ~1.5 s closes the message (contract segment)
+       0.25 s hands down closes one sign, 1.5 s closes the message (contract segment); durations measured on
+       frame timestamps, so any frame rate from 20 fps up behaves the same
   -> per sign: ishara.features.model_input -> [64 x FEATURE_DIM (716)] + mask
        (centred on the shoulder midpoint, scaled by shoulder width, hands also wrist-centred,
         missing hand = zeros + flag, positions + velocities; long signs resampled to 64 frames)
@@ -138,6 +140,7 @@ Full requirements in `security.md`.
 ---
 
 ## Change Log
+- 2026-11-28 15:10 UTC | Segmenter thresholds in seconds; frames turned upright before detection | Fatih (feat/ai-recogniser, worker questions from Haroun)
 - 2026-11-28 13:45 UTC | Blob layout for model folders and clips; deploy script | Fatih (feat/ai-recogniser)
 - 2026-11-28 13:30 UTC | Recognition pipeline replaced with the implemented one: pause segmenter + embedding recogniser with prototypes (ADR-011) | Fatih (feat/ai-recogniser)
 - 2026-11-28 00:50 UTC | Camera start: ideal 30 fps + measured check instead of hard min | Fatih review

@@ -13,9 +13,9 @@
 
 | # | Severity | Issue | Area | Notes |
 |---|---|---|---|---|
-| 1 | High | **MoSL data is thin.** Public datasets only. MSL (Maarouf, Mendeley v1 zip) gives 1,029 single-word clips for 913 glosses; only 124 glosses have 2+ clips. MoSL (Ben Zaid) videos are not distributed (CSV only). Accuracy on MSL, 12 signs: 53% top-1; the top-3 chips and the confirm step carry the demo | `ai/` | Vocabulary limited to 12 signs (`ai/configs/vocab-v1.json`). Next: request the MoSL videos from Ben Zaid et al.; `ai/reports/vocab_counts.csv` lists every gloss |
+| 1 | High | **MoSL data is thin.** Public datasets only. MSL (Maarouf, Mendeley v1 zip) gives 1,029 single-word clips for 913 glosses; only 124 glosses have 2+ clips. MoSL (Ben Zaid) videos are not distributed (CSV only). Accuracy on the MSL test half, 12-sign rounds: 59% top-1 (`isolated-a-0.2`); the top-3 chips and the confirm step carry the demo | `ai/` | Vocabulary limited to 12 signs (`ai/configs/vocab-v1.json`). Next: request the MoSL videos from Ben Zaid et al.; `ai/reports/vocab_counts.csv` lists every gloss |
 | 2 | High | **GPU host not chosen.** Worker cannot be deployed with GPU until Fatih decides | `worker/`, infra | Worker image must run on CPU (`DEVICE=cpu`) so local dev and a CPU fallback work |
-| 4 | Medium | **No held-out MoSL signer.** MSL signers are unidentified, so MSL numbers are leave-one-clip-out, not guaranteed held-out signer | `ai/` | Unseen-signer numbers come from the other sign languages (`ishara.eval --test minds`). Every MSL number says so |
+| 4 | Medium | **No held-out MoSL signer.** MSL signers are unidentified, so MSL numbers are leave-one-clip-out, not guaranteed held-out signer | `ai/` | Unseen-signer numbers come from the other sign languages (`ishara.eval --test minds`). MSL numbers use a fixed calibration/test split by gloss (`ishara.data.splits`, ADR-013) and say they are not held-out signer |
 | 5 | Medium | **Clip library rights.** MSL clips were collected from online videos | `ai/`, `frontend/` | CC BY 4.0 credit in the app's About screen and README; check original sources before any public deployment beyond the demo |
 | 6 | Low | **Name overlap** with Isharatech (Cadi Ayyad) | pitch | Team kept "Ishara". The pitch acknowledges Isharatech by name |
 | 7 | Low | **Darija STT quality unknown** (Azure `ar-MA`) | `backend/` | Typed input is the fallback path in the UI |
@@ -56,6 +56,7 @@
 ---
 
 ## Change Log
+- 2026-11-28 14:45 UTC | #1 accuracy updated to the clean test half (isolated-a-0.2); #4 references the fixed split | Fatih (feat/ai-recogniser)
 - 2026-11-28 13:30 UTC | #1 updated with real counts and accuracy; #3 fixed (features re-extracted from MSL videos); #4 reworded; added #8 pause requirement, #9 pre-training licences, #10 worker missing | Fatih (feat/ai-recogniser)
 - 2026-11-28 00:50 UTC | 30 fps rule clarified (measure, never hard min) | Fatih review
 - 2026-11-28 00:30 UTC | Initial issues, intentional decisions and deferred list from team decisions D1 to D15 | Fatih

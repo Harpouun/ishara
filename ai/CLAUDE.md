@@ -23,7 +23,7 @@ Python 3.11, NumPy, MediaPipe (pose, hands, face landmarks), PyTorch, ONNX + ONN
 
 - `src/ishara/features/` is a **sensitive surface**: any change bumps `__feature_version__` and requires re-exporting models. Confirm before changing it.
 - Features per frame: pose 33 + hands 2x21 + `FACE_POINTS` subset, centred on the shoulder midpoint (pose 11, 12), scaled by shoulder width, hands also wrist-centred and palm-scaled, missing hand = zeros + presence flag, positions + velocities. Pose keeps points 0..24 (legs are guessed when off-screen); `FACE_POINTS` has 27 points. `FEATURE_DIM` (716) is computed, never typed by hand.
-- Report accuracy (isolated) or sign error rate (continuous) **only on held-out signers**. Every reported number states the split, the vocabulary size and the model version. MSL has no signer ids: its numbers are leave-one-clip-out and must say so.
+- Report accuracy (isolated) or sign error rate (continuous) **only on held-out signers**. Every reported number states the split, the vocabulary size and the model version. MSL has no signer ids: its numbers are leave-one-clip-out and must say so. Use the fixed split in `ishara.data.splits`: tune and calibrate only on the calibration half; the test half is for reporting (ADR-013).
 - Seeds fixed; configs in `configs/*.yaml`; each run writes its config, metrics and git SHA to `AI_RUNS_DIR`.
 - Export: ONNX with fixed input shapes, `vocab.json`, `manifest.json` (model type, input shape, feature version, confidence threshold, held-out metrics, dataset credits). `python -m ishara.export --check` must pass parity against PyTorch.
 - Model: one encoder (64 x FEATURE_DIM, 3 depthwise Conv1D blocks + 2 Transformer layers, 256-d unit embedding) recognising signs by cosine to MSL reference clips; pause segmenter between signs; CTC deferred. See ADR-011. No synthetic or self-recorded data.
@@ -37,7 +37,7 @@ src/ishara/config.py     every tunable constant
 src/ishara/features/     layout.py, extract.py, normalise.py, FACE_POINTS, FEATURE_DIM, __feature_version__
 src/ishara/segment/      pause.py (hands-down pause segmenter)
 src/ishara/models/       encoder.py (Encoder, CosFace, PrototypeRecogniser), dtw.py (baseline)
-src/ishara/data/         hf_landmarks.py, msl.py, clips.py, packed.py, augment.py
+src/ishara/data/         hf_landmarks.py, msl.py, clips.py, packed.py, augment.py, splits.py
 src/ishara/recognise.py  runtime for the worker (ONNX -> contract recognition JSON)
 src/ishara/train.py, eval.py, eval_segmentation.py, export.py, deploy.py
 configs/                 *.yaml

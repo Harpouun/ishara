@@ -46,7 +46,7 @@
 | `LIVEKIT_API_SECRET` | yes | yes | |
 | `LIVEKIT_AGENT_NAME` | yes | no | Must match backend |
 | `MODEL_BASE_URL` | yes | no | Public Blob container for `models/`; the worker downloads `<MODEL_BASE_URL>/<MODEL_VERSION>/{recogniser-<version>.onnx, vocab.json, manifest.json, holistic_landmarker.task}` |
-| `MODEL_VERSION` | yes | no | Current: `isolated-a-0.1`. Same value in API and worker; `ishara.recognise.Recogniser` loads the four files above |
+| `MODEL_VERSION` | yes | no | Current: `isolated-a-0.2`. Same value in API and worker; `ishara.recognise.Recogniser` loads the four files above |
 | `DEVICE` | yes | no | `cuda` or `cpu` |
 | `MIN_FPS` | no | no | Default 30 |
 | `LOG_LEVEL` | no | no | |
@@ -69,5 +69,6 @@
 ---
 
 ## Change Log
+- 2026-11-28 14:45 UTC | Current MODEL_VERSION isolated-a-0.2 | Fatih (feat/ai-recogniser)
 - 2026-11-28 13:45 UTC | Model folder layout under `MODEL_BASE_URL`, current `MODEL_VERSION`, `VOCAB_URL` and `CLIPS_BASE_URL` values, deploy script for the storage connection string | Fatih (feat/ai-recogniser)
 - 2026-11-28 00:30 UTC | Initial variable list from architecture | Fatih

@@ -24,7 +24,7 @@
     |    |    |    |                             v
     |    |    |    |                 +------------------------------------+
     |    |    |    |                 | Worker  (Python, livekit-agents)   |
-    |    |    |    |                 | GPU host: TBD (Fatih)              |
+    |    |    |    |                 | Container Apps, CPU; GPU TBD       |
     |    |    |    |                 | ishara.features -> segmenter ->    |
     |    |    |    |                 | recogniser (ONNX Runtime)          |
     |    |    |    |                 +------------------------------------+
@@ -154,18 +154,20 @@ Everything runs in resource group `ishara-rg`, region `spaincentral` (ADR-014). 
 |---|---|---|
 | Front end | Container App `ishara-web-dev` / `ishara-web-prod`: static export served by nginx (`infra/web/`) | `deploy` workflow: `dev` to dev, `main` to prod |
 | API | Container App `ishara-api-dev` / `ishara-api-prod` (`backend/Dockerfile`) | Same workflow |
-| Images | Azure Container Registry `isharaacr<suffix>`, built with Docker on the Actions runner without attestations (ACR Tasks are not permitted on Azure for Students), pulled with the pull-only token `ishara-apps` (the Express environment rejects identity pulls) | Tagged with the commit SHA |
-| Worker | Not deployed yet. Docker image `worker/Dockerfile` (python:3.11-slim, CPU onnxruntime, non-root, `python -m worker start`, health check on 8081), built from the repo root. GPU host chosen by Fatih; the CPU image runs anywhere until then | |
+| Images | Azure Container Registry `isharaacr<suffix>`, built with Docker on the Actions runner without attestations (ACR Tasks are not permitted on Azure for Students), pulled with the pull-only token `ishara-apps`, whose scope map `ishara-pull` reads `ishara-api`, `ishara-web` and `ishara-worker` (the Express environment rejects identity pulls) | Tagged with the commit SHA |
+| Worker | Container App `ishara-worker-dev` / `ishara-worker-prod` from `worker/Dockerfile` (python:3.11-slim, CPU onnxruntime, non-root, `python -m worker start`, health check on 8081), built from the repo root, `DEVICE=cpu`: no ingress, it dials out to LiveKit Cloud; 2 vCPU and 4 GiB for MediaPipe and ONNX at 30 fps; one replica always running, also the maximum (no HTTP scale rule without ingress). A GPU host stays the lead's call (ADR-002) | Same workflow |
 | LiveKit | LiveKit Cloud, one project per environment | Manual config |
 | Clips, models | Storage `isharastore<suffix>`: `clips/<gloss_id>.mp4`, `models/<version>/vocab.json` (public read) | `python -m ishara.deploy` by the AI lead; never by CI on pull requests |
 | Speech | Cognitive Services `ishara-speech` (F0) in `germanywestcentral`: Speech is not offered in Spain Central | Key stored as Container Apps secret `azure-speech-key` |
 
 **Pipeline** (`.github/workflows/`):
 - `ci` runs on every pull request and push: files under 5 MB, `contracts/validate.py`, back-end and front-end checks. It is the required status check.
-- `deploy` runs only after `ci` succeeds on a push to `dev` or `main`. It builds both images with Docker, pushes them to the registry, rolls the apps to the new revision and checks `/api/v1/health`. Pull requests never get Azure credentials.
+- `deploy` runs only after `ci` succeeds on a push to `dev` or `main`. It builds the API, front-end and worker images with Docker, pushes them to the registry, rolls the apps to the new revision and checks `/api/v1/health`. Pull requests never get Azure credentials.
 - `release-model` (manual) points an API environment at `models/<version>/` by setting `MODEL_VERSION` and `VOCAB_URL`, then waits for `/health` to report the version. No code change or rebuild.
 
 Provider keys live only as Container Apps secrets. `dev` may mock providers that have no key yet (`MOCK_PROVIDERS`); `prod` refuses to start with any mock.
+
+**Configuration** (`infra/azure/configure.sh`, run by hand after `provision.sh` whenever keys or the model change): `STAGE=dev|prod` plus the provider values as environment variables (`CLAUDE_DOCS/env-vars.md`). It validates everything before any write (`wss://` LiveKit URL, voice ids, `MODEL_VERSION` format, `models/<version>/vocab.json` reachable and holding signs, optionally the ElevenLabs key), stores keys as Container Apps secrets, sets the API's variables with `secretref:`, sets `MOCK_PROVIDERS` on dev from what is still missing and removes it on prod (refused unless every provider and the model are given), configures `ishara-worker-<stage>` (same LiveKit secrets and agent name, `MODEL_BASE_URL`, `MODEL_VERSION`, `DEVICE=cpu`, after checking the worker's model files are uploaded) and says what the worker still lacks to start, then waits for `/health` to report the model version and prints which providers are real. `DRY_RUN=1` prints the planned writes with secrets masked.
 
 ---
 
@@ -217,10 +219,12 @@ Full requirements in `security.md`.
 ---
 
 ## Change Log
+- 2026-11-28 16:17 UTC | Deployment: worker runs as Container App `ishara-worker-<stage>` on CPU (no ingress), built and rolled by the deploy workflow, configured by configure.sh | Haroun (feat/infra-configure)
 - 2026-11-28 16:12 UTC | Worker adapted to the timed segmenter and upright frames: capture-time clock, frame rotation passed to ishara, worker no longer subsamples frames | Haroun (feat/wk-plumbing)
 - 2026-11-28 15:10 UTC | Images pulled with a pull-only ACR token; deploy-app.sh handles an app's first switch to the registry | Haroun (fix/ci-registry-token)
 - 2026-11-28 15:10 UTC | Segmenter thresholds in seconds; frames turned upright before detection | Fatih (feat/ai-recogniser, worker questions from Haroun)
 - 2026-11-28 14:50 UTC | Worker as built: start-up model checks, sign-cam subscription, threaded pipeline with bounded queues, ordered data-channel output, Docker image | Haroun (feat/wk-plumbing)
+- 2026-11-28 14:30 UTC | Deployment: configure.sh turns provider keys and the model version into a configured environment | Haroun (feat/infra-configure)
 - 2026-11-28 13:46 UTC | Front end: sign-pause rhythm notice at the start of each conversation (OK to continue), reminder while recording | Zakaria
 - 2026-11-28 13:45 UTC | Blob layout for model folders and clips; deploy script | Fatih (feat/ai-recogniser)
 - 2026-11-28 13:30 UTC | Recognition pipeline replaced with the implemented one: pause segmenter + embedding recogniser with prototypes (ADR-011) | Fatih (feat/ai-recogniser)

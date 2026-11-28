@@ -1,0 +1,5 @@
+# Encoder trained on every non-MoSL landmark dataset with signer ids (Hugging Face danielelvs/*_mediapipe).
+datasets: [ksl, minds, ufop, include50]
+msl_single_clip_glosses: false
+epochs: 60
+seed: 0

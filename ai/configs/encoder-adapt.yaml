@@ -1,0 +1,6 @@
+# Encoder trained on every non-MoSL landmark dataset plus the MSL glosses that have exactly one clip.
+# MSL glosses with 2+ clips stay unseen so they can measure accuracy (leave-one-clip-out).
+datasets: [ksl, minds, ufop, include50]
+msl_single_clip_glosses: true
+epochs: 60
+seed: 0

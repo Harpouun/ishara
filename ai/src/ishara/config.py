@@ -25,6 +25,11 @@ SCORE_TEMPERATURE = 0.1  # softmax temperature over cosine scores -> confidence
 TOP_K_ALTERNATIVES = 3
 THRESHOLD_TARGET_PRECISION = 0.75  # export calibrates the confidence threshold to this precision
 
+# Rejection: a raised-hands piece that matches no vocabulary sign becomes a no_sign removed span, not a guess.
+# The softmax confidence only compares the vocabulary's signs with each other, so it cannot say "none of them".
+SCORE_FLOOR_KEEP = 0.8  # export sets the cosine floor that keeps this share of correct calibration answers
+MIN_HAND_FRAME_SHARE = 0.1  # fewer frames with a detected hand carry no handshape (3 of 1029 MSL clips are below)
+
 # Training
 TRAIN_EPOCHS = 60
 TRAIN_BATCH = 128

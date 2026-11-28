@@ -107,6 +107,47 @@ def calibrate(encoder: Encoder, demo: list[str], way: int) -> tuple[float, dict]
     }
 
 
+def _episodes_open_set(encoder: Encoder, clips, way: int, rng) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """Best cosine score of (right answers, wrong answers, signs outside the enrolled set) over leave-one-clip-out
+    episodes of the vocabulary's size. Glosses not enrolled in an episode stand in for movements that are not
+    vocabulary signs."""
+    z = embed(encoder, clips, "cpu").numpy()
+    by: dict[str, list[int]] = {}
+    for i, c in enumerate(clips):
+        by.setdefault(c.label, []).append(i)
+    multi = [g for g, ids in by.items() if len(ids) >= 2]
+    right, wrong, outside = [], [], []
+    for _ in range(CALIBRATION_EPISODES):
+        cls = rng.choice(multi, min(way, len(multi)), replace=False)
+        pairs = [rng.choice(by[g], 2, replace=False) for g in cls]
+        enrolled = z[[p[0] for p in pairs]]
+        for true, p in enumerate(pairs):
+            s = z[p[1]] @ enrolled.T
+            (right if int(s.argmax()) == true else wrong).append(float(s.max()))
+        others = sorted(set(by) - set(cls))
+        for g in rng.choice(others, min(way, len(others)), replace=False):
+            outside.append(float((z[rng.choice(by[g])] @ enrolled.T).max()))
+    return np.array(right), np.array(wrong), np.array(outside)
+
+
+def score_floor(encoder: Encoder, demo: list[str], way: int) -> tuple[float, dict]:
+    """Cosine floor below which a movement is rejected as no vocabulary sign: keeps SCORE_FLOOR_KEEP of the right
+    answers on the MSL calibration half; reported on the untouched test half."""
+    split = split_msl(demo)
+    right, _, _ = _episodes_open_set(encoder, split.calib, way, np.random.default_rng(C.SEED))
+    floor = float(np.quantile(right, 1 - C.SCORE_FLOOR_KEEP))
+    right, wrong, outside = _episodes_open_set(encoder, split.test, way, np.random.default_rng(C.SEED))
+    return round(floor, 4), {
+        "calibrated_on": "MSL calibration half",
+        "reported_on": "MSL test half",
+        "episodes_way": way,
+        "test_right_answers_kept": round(float((right >= floor).mean()), 3),
+        "test_wrong_answers_rejected": round(float((wrong < floor).mean()), 3),
+        "test_outside_vocabulary_rejected": round(float((outside < floor).mean()), 3),
+        "min_hand_frame_share": C.MIN_HAND_FRAME_SHARE,
+    }
+
+
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--run", type=Path, required=True)
@@ -147,6 +188,7 @@ def main() -> None:
     if diff > PARITY_TOLERANCE:
         raise SystemExit("ONNX parity check failed")
     threshold, stats = calibrate(model.encoder, [v["msl_gloss"] for v in vocab_cfg], len(vocab_cfg))
+    floor, rejection = score_floor(model.encoder, [v["msl_gloss"] for v in vocab_cfg], len(vocab_cfg))
     vocab = [{"index": 0, "gloss_id": "blank", "gloss": "<blank>"}, {"index": 1, "gloss_id": "fs", "gloss": "<fs>"}]
     vocab += [
         {"index": FIRST_SIGN_INDEX + k, "gloss_id": v["gloss_id"], "gloss": v["gloss"]} for k, v in enumerate(vocab_cfg)
@@ -162,6 +204,8 @@ def main() -> None:
         "outputs": {"scores": [1, len(vocab_cfg)], "embedding": [1, C.EMBEDDING_DIM]},
         "confidence_threshold": threshold,
         "confidence": {"softmax_temperature": C.SCORE_TEMPERATURE, "calibration": stats},
+        "score_floor": floor,
+        "rejection": rejection,
         "reference_clips_per_sign": {v["gloss_id"]: owner.count(k) for k, v in enumerate(vocab_cfg)},
         "features": {"pose_points": list(POSE_POINTS), "face_points": list(FACE_POINTS)},
         "held_out_metrics": evals,
@@ -172,7 +216,7 @@ def main() -> None:
         "created": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
     }
     (out / "manifest.json").write_text(json.dumps(manifest, ensure_ascii=False, indent=1), encoding="utf-8")
-    print(f"exported {out} | threshold {threshold} {stats}")
+    print(f"exported {out} | threshold {threshold} {stats} | score floor {floor} {rejection}")
 
 
 if __name__ == "__main__":

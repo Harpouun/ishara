@@ -27,6 +27,7 @@ export function MicButton({
   const [tapMode, setTapMode] = useState(false);
   const recording = mic.kind === "recording";
   const processing = mic.kind === "processing";
+  const starting = mic.kind === "starting";
   const secondsLeft = useCountdown(recording ? mic.startedAt : null);
 
   const down = (e: PointerEvent<HTMLButtonElement>) => {
@@ -62,14 +63,14 @@ export function MicButton({
     }
   };
 
-  const label = processing ? t.hearing.micProcessing : recording ? (tapMode ? t.hearing.micStop : t.hearing.micRecording) : t.hearing.micHold;
+  const label = starting ? t.hearing.micStarting : processing ? t.hearing.micProcessing : recording ? (tapMode ? t.hearing.micStop : t.hearing.micRecording) : t.hearing.micHold;
   const progress = recording && secondsLeft !== null ? secondsLeft / (AUDIO.maxDurationMs / 1000) : 1;
 
   return (
     <div className="flex flex-col items-center gap-2">
       <button
         type="button"
-        disabled={disabled || processing}
+        disabled={disabled || processing || starting}
         onPointerDown={down}
         onPointerUp={up}
         onPointerCancel={up}

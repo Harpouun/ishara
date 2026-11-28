@@ -16,6 +16,7 @@ Python 3.11, FastAPI, Pydantic v2 + pydantic-settings, Uvicorn, httpx (async), `
 - One error format via a global exception handler. Map provider failures to contract codes; never leak provider messages or stack traces.
 - Every outbound call has a timeout (LLM 10 s, STT 15 s, TTS 10 s) and runs async.
 - Providers sit behind small interfaces (`LLMProvider`, `STTProvider`, `TTSProvider`) in `app/services/`, so swapping Haiku for another model is a config change.
+- LLM request and response formats, validation rules and the prompt handoff: `CLAUDE_DOCS/llm-integration.md`.
 - LLM calls: system prompt from `app/prompts/<name>_v<N>.md`, untrusted text delimited in the user turn, temperature 0, JSON output validated with Pydantic, plus the vocabulary and number checks in `security.md`. One retry, then `LLM_FAILED`.
 - Never log bodies, transcripts, glosses or translations. Log request id, route, status, latency, error code.
 - Config only through `app/config.py` (pydantic-settings). Every new variable goes into `.env.example` and `CLAUDE_DOCS/env-vars.md`.

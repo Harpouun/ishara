@@ -1,0 +1,79 @@
+[
+  {
+    "id": "i_am_deaf",
+    "icon": "ear_off",
+    "darija": "أنا ما كنسمعش",
+    "arabic": "أنا أصم",
+    "french": "Je suis sourd"
+  },
+  {
+    "id": "withdraw",
+    "icon": "cash",
+    "darija": "بغيت نجبد الفلوس",
+    "arabic": "أريد سحب المال",
+    "french": "Je voudrais retirer de l'argent"
+  },
+  {
+    "id": "deposit",
+    "icon": "cash",
+    "darija": "بغيت نحط الفلوس",
+    "arabic": "أريد إيداع المال",
+    "french": "Je voudrais déposer de l'argent"
+  },
+  {
+    "id": "card_problem",
+    "icon": "card",
+    "darija": "عندي مشكل فالكارط",
+    "arabic": "لدي مشكلة في البطاقة",
+    "french": "J'ai un problème avec ma carte"
+  },
+  {
+    "id": "open_account",
+    "icon": "bank",
+    "darija": "بغيت نحل حساب",
+    "arabic": "أريد فتح حساب",
+    "french": "Je voudrais ouvrir un compte"
+  },
+  {
+    "id": "write_it",
+    "icon": "pencil",
+    "darija": "كتبها ليا عافاك",
+    "arabic": "اكتبها لي من فضلك",
+    "french": "Écrivez-le-moi, s'il vous plaît"
+  },
+  {
+    "id": "repeat",
+    "icon": "repeat",
+    "darija": "عاود عافاك",
+    "arabic": "أعد من فضلك",
+    "french": "Pouvez-vous répéter, s'il vous plaît ?"
+  },
+  {
+    "id": "slower",
+    "icon": "slow",
+    "darija": "بشوية عافاك",
+    "arabic": "ببطء من فضلك",
+    "french": "Plus lentement, s'il vous plaît"
+  },
+  {
+    "id": "yes",
+    "icon": "check",
+    "darija": "إيه",
+    "arabic": "نعم",
+    "french": "Oui"
+  },
+  {
+    "id": "no",
+    "icon": "cross",
+    "darija": "لا",
+    "arabic": "لا",
+    "french": "Non"
+  },
+  {
+    "id": "thank_you",
+    "icon": "heart",
+    "darija": "شكرا",
+    "arabic": "شكرا",
+    "french": "Merci"
+  }
+]

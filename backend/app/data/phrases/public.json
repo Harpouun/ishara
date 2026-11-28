@@ -1,0 +1,86 @@
+[
+  {
+    "id": "i_am_deaf",
+    "icon": "ear_off",
+    "darija": "أنا ما كنسمعش",
+    "arabic": "أنا أصم",
+    "french": "Je suis sourd"
+  },
+  {
+    "id": "need_help",
+    "icon": "help",
+    "darija": "عاونوني عافاكم",
+    "arabic": "أحتاج المساعدة",
+    "french": "J'ai besoin d'aide"
+  },
+  {
+    "id": "lost",
+    "icon": "signpost",
+    "darija": "تلفت",
+    "arabic": "أنا تائه",
+    "french": "Je suis perdu"
+  },
+  {
+    "id": "where_to_go",
+    "icon": "signpost",
+    "darija": "فين خاصني نمشي؟",
+    "arabic": "إلى أين يجب أن أذهب؟",
+    "french": "Où dois-je aller ?"
+  },
+  {
+    "id": "call_family",
+    "icon": "phone",
+    "darija": "عيط لعائلتي عافاك",
+    "arabic": "اتصل بعائلتي من فضلك",
+    "french": "Appelez ma famille, s'il vous plaît"
+  },
+  {
+    "id": "need_interpreter",
+    "icon": "hands",
+    "darija": "بغيت مترجم ديال لغة الإشارة",
+    "arabic": "أحتاج مترجم لغة الإشارة",
+    "french": "J'ai besoin d'un interprète en langue des signes"
+  },
+  {
+    "id": "write_it",
+    "icon": "pencil",
+    "darija": "كتبها ليا عافاك",
+    "arabic": "اكتبها لي من فضلك",
+    "french": "Écrivez-le-moi, s'il vous plaît"
+  },
+  {
+    "id": "repeat",
+    "icon": "repeat",
+    "darija": "عاود عافاك",
+    "arabic": "أعد من فضلك",
+    "french": "Pouvez-vous répéter, s'il vous plaît ?"
+  },
+  {
+    "id": "slower",
+    "icon": "slow",
+    "darija": "بشوية عافاك",
+    "arabic": "ببطء من فضلك",
+    "french": "Plus lentement, s'il vous plaît"
+  },
+  {
+    "id": "yes",
+    "icon": "check",
+    "darija": "إيه",
+    "arabic": "نعم",
+    "french": "Oui"
+  },
+  {
+    "id": "no",
+    "icon": "cross",
+    "darija": "لا",
+    "arabic": "لا",
+    "french": "Non"
+  },
+  {
+    "id": "thank_you",
+    "icon": "heart",
+    "darija": "شكرا",
+    "arabic": "شكرا",
+    "french": "Merci"
+  }
+]

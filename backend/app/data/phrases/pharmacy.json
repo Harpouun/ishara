@@ -1,0 +1,93 @@
+[
+  {
+    "id": "i_am_deaf",
+    "icon": "ear_off",
+    "darija": "أنا ما كنسمعش",
+    "arabic": "أنا أصم",
+    "french": "Je suis sourd"
+  },
+  {
+    "id": "need_medicine",
+    "icon": "pill",
+    "darija": "بغيت دوا",
+    "arabic": "أحتاج دواء",
+    "french": "J'ai besoin d'un médicament"
+  },
+  {
+    "id": "have_prescription",
+    "icon": "document",
+    "darija": "عندي الوصفة",
+    "arabic": "لدي وصفة طبية",
+    "french": "J'ai une ordonnance"
+  },
+  {
+    "id": "allergy",
+    "icon": "warning",
+    "darija": "عندي الحساسية",
+    "arabic": "لدي حساسية",
+    "french": "J'ai une allergie"
+  },
+  {
+    "id": "how_much",
+    "icon": "coins",
+    "darija": "بشحال؟",
+    "arabic": "كم الثمن؟",
+    "french": "Combien ça coûte ?"
+  },
+  {
+    "id": "how_to_take",
+    "icon": "clock",
+    "darija": "كيفاش ناخدو؟",
+    "arabic": "كيف أتناوله؟",
+    "french": "Comment dois-je le prendre ?"
+  },
+  {
+    "id": "pain",
+    "icon": "pain",
+    "darija": "كيضرني",
+    "arabic": "أشعر بألم",
+    "french": "J'ai mal"
+  },
+  {
+    "id": "write_it",
+    "icon": "pencil",
+    "darija": "كتبها ليا عافاك",
+    "arabic": "اكتبها لي من فضلك",
+    "french": "Écrivez-le-moi, s'il vous plaît"
+  },
+  {
+    "id": "repeat",
+    "icon": "repeat",
+    "darija": "عاود عافاك",
+    "arabic": "أعد من فضلك",
+    "french": "Pouvez-vous répéter, s'il vous plaît ?"
+  },
+  {
+    "id": "slower",
+    "icon": "slow",
+    "darija": "بشوية عافاك",
+    "arabic": "ببطء من فضلك",
+    "french": "Plus lentement, s'il vous plaît"
+  },
+  {
+    "id": "yes",
+    "icon": "check",
+    "darija": "إيه",
+    "arabic": "نعم",
+    "french": "Oui"
+  },
+  {
+    "id": "no",
+    "icon": "cross",
+    "darija": "لا",
+    "arabic": "لا",
+    "french": "Non"
+  },
+  {
+    "id": "thank_you",
+    "icon": "heart",
+    "darija": "شكرا",
+    "arabic": "شكرا",
+    "french": "Merci"
+  }
+]

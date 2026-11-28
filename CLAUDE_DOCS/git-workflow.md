@@ -13,7 +13,7 @@ feat/<area>-<topic>   fix/<area>-<topic>   docs/<topic>   chore/<topic>
         |  PR -> dev: CI green + 1 teammate approval, squash merge, branch deleted
         v
 dev     protected integration branch
-        auto-deploys the dev environment (SWA preview + ishara-api-dev)
+        auto-deploys the dev environment (ishara-web-dev + ishara-api-dev) after ci passes
         E2E smoke test runs here
         |  release PR dev -> main at each milestone, all 3 approve, merge commit
         v
@@ -93,4 +93,5 @@ Branch protection on private repos needs a paid GitHub plan; make the repo publi
 ---
 
 ## Change Log
+- 2026-11-28 05:30 UTC | Dev deploy target updated for Container Apps | Haroun (feat/be-api)
 - 2026-11-28 00:30 UTC | Git flow main + dev + feature branches, release and protection rules | Fatih

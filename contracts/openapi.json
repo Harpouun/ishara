@@ -1,0 +1,521 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Ishara API",
+    "version": "1.0.0",
+    "description": "Contract between the Ishara front end, API and worker. Source of truth: this file plus examples.json and CLAUDE_DOCS/api-contract.md. The backend implements it; the front end generates types from it. Data-channel messages (LiveKit topic 'ishara') are defined under components.schemas (WorkerMessage, BrowserMessage); they are not HTTP routes."
+  },
+  "servers": [
+    {"url": "http://localhost:8000", "description": "local"}
+  ],
+  "paths": {
+    "/api/v1/health": {
+      "get": {
+        "operationId": "getHealth",
+        "summary": "Liveness and deployed model version",
+        "responses": {
+          "200": {"description": "OK", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Health"}}}},
+          "500": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
+    "/api/v1/contexts": {
+      "get": {
+        "operationId": "listContexts",
+        "summary": "Conversation contexts the user can pick",
+        "responses": {
+          "200": {"description": "OK", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ContextList"}}}},
+          "429": {"$ref": "#/components/responses/Error"},
+          "500": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
+    "/api/v1/sessions": {
+      "post": {
+        "operationId": "createSession",
+        "summary": "Create a LiveKit room for one conversation, dispatch the worker, return a participant token",
+        "requestBody": {"required": true, "content": {"application/json": {"schema": {"$ref": "#/components/schemas/SessionCreate"}}}},
+        "responses": {
+          "201": {"description": "Created", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Session"}}}},
+          "404": {"$ref": "#/components/responses/Error"},
+          "422": {"$ref": "#/components/responses/Error"},
+          "429": {"$ref": "#/components/responses/Error"},
+          "502": {"$ref": "#/components/responses/Error"},
+          "500": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
+    "/api/v1/translate": {
+      "post": {
+        "operationId": "translate",
+        "summary": "Turn confirmed signs into Darija, Modern Standard Arabic and French",
+        "requestBody": {"required": true, "content": {"application/json": {"schema": {"$ref": "#/components/schemas/TranslateRequest"}}}},
+        "responses": {
+          "200": {"description": "OK", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Translation"}}}},
+          "404": {"$ref": "#/components/responses/Error"},
+          "422": {"$ref": "#/components/responses/Error"},
+          "429": {"$ref": "#/components/responses/Error"},
+          "502": {"$ref": "#/components/responses/Error"},
+          "500": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
+    "/api/v1/tts": {
+      "post": {
+        "operationId": "synthesize",
+        "summary": "Text to speech (ElevenLabs)",
+        "requestBody": {"required": true, "content": {"application/json": {"schema": {"$ref": "#/components/schemas/TtsRequest"}}}},
+        "responses": {
+          "200": {"description": "MP3 audio stream", "content": {"audio/mpeg": {"schema": {"type": "string", "contentMediaType": "audio/mpeg"}}}},
+          "422": {"$ref": "#/components/responses/Error"},
+          "429": {"$ref": "#/components/responses/Error"},
+          "502": {"$ref": "#/components/responses/Error"},
+          "500": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
+    "/api/v1/asr": {
+      "post": {
+        "operationId": "transcribe",
+        "summary": "Speech to text (Azure AI Speech). Audio is discarded after transcription",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "required": ["audio", "lang"],
+                "properties": {
+                  "audio": {"type": "string", "contentMediaType": "application/octet-stream", "description": "webm/ogg/wav, max 30 s and 2 MB"},
+                  "lang": {"$ref": "#/components/schemas/SpeechLang"}
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {"description": "OK", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/AsrResponse"}}}},
+          "413": {"$ref": "#/components/responses/Error"},
+          "415": {"$ref": "#/components/responses/Error"},
+          "422": {"$ref": "#/components/responses/Error"},
+          "429": {"$ref": "#/components/responses/Error"},
+          "502": {"$ref": "#/components/responses/Error"},
+          "500": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
+    "/api/v1/gloss": {
+      "post": {
+        "operationId": "gloss",
+        "summary": "Turn a transcript into a closed-vocabulary list of sign clips",
+        "requestBody": {"required": true, "content": {"application/json": {"schema": {"$ref": "#/components/schemas/GlossRequest"}}}},
+        "responses": {
+          "200": {"description": "OK", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/GlossResponse"}}}},
+          "404": {"$ref": "#/components/responses/Error"},
+          "422": {"$ref": "#/components/responses/Error"},
+          "429": {"$ref": "#/components/responses/Error"},
+          "502": {"$ref": "#/components/responses/Error"},
+          "500": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
+    "/api/v1/phrases/{context}": {
+      "get": {
+        "operationId": "listPhrases",
+        "summary": "Fallback phrase grid for a context (cached offline by the PWA)",
+        "parameters": [
+          {"name": "context", "in": "path", "required": true, "schema": {"$ref": "#/components/schemas/ContextId"}}
+        ],
+        "responses": {
+          "200": {"description": "OK", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/PhraseList"}}}},
+          "404": {"$ref": "#/components/responses/Error"},
+          "429": {"$ref": "#/components/responses/Error"},
+          "500": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    }
+  },
+  "components": {
+    "responses": {
+      "Error": {
+        "description": "Error in the contract format",
+        "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
+      }
+    },
+    "schemas": {
+      "ErrorCode": {
+        "type": "string",
+        "enum": ["VALIDATION_ERROR", "PAYLOAD_TOO_LARGE", "UNSUPPORTED_MEDIA", "RATE_LIMITED", "UNKNOWN_CONTEXT", "ASR_FAILED", "LLM_FAILED", "TTS_FAILED", "LIVEKIT_FAILED", "INTERNAL_ERROR"]
+      },
+      "Error": {
+        "type": "object",
+        "required": ["error"],
+        "additionalProperties": false,
+        "properties": {
+          "error": {
+            "type": "object",
+            "required": ["code", "message", "request_id"],
+            "additionalProperties": false,
+            "properties": {
+              "code": {"$ref": "#/components/schemas/ErrorCode"},
+              "message": {"type": "string", "maxLength": 300},
+              "request_id": {"type": "string", "maxLength": 64}
+            }
+          }
+        }
+      },
+      "OutputLang": {"type": "string", "enum": ["darija", "arabic", "french"]},
+      "SpeechLang": {"type": "string", "enum": ["ar-MA", "fr-FR"]},
+      "ContextId": {"type": "string", "pattern": "^[a-z][a-z_]{1,31}$", "description": "e.g. pharmacy, hospital, bank, administration, police"},
+      "GlossId": {"type": "string", "pattern": "^[a-z0-9_]{1,48}$", "description": "Stable ASCII id of a gloss in vocab.json"},
+      "LocalizedText": {
+        "type": "object",
+        "required": ["darija", "arabic", "french"],
+        "additionalProperties": false,
+        "properties": {
+          "darija": {"type": "string", "maxLength": 200},
+          "arabic": {"type": "string", "maxLength": 200},
+          "french": {"type": "string", "maxLength": 200}
+        }
+      },
+      "Health": {
+        "type": "object",
+        "required": ["status", "version", "model_version"],
+        "additionalProperties": false,
+        "properties": {
+          "status": {"const": "ok"},
+          "version": {"type": "string"},
+          "model_version": {"type": ["string", "null"]}
+        }
+      },
+      "Context": {
+        "type": "object",
+        "required": ["id", "label", "icon"],
+        "additionalProperties": false,
+        "properties": {
+          "id": {"$ref": "#/components/schemas/ContextId"},
+          "label": {"$ref": "#/components/schemas/LocalizedText"},
+          "icon": {"type": "string", "maxLength": 32}
+        }
+      },
+      "ContextList": {"type": "array", "items": {"$ref": "#/components/schemas/Context"}, "maxItems": 20},
+      "SessionCreate": {
+        "type": "object",
+        "required": ["context", "output_lang"],
+        "additionalProperties": false,
+        "properties": {
+          "context": {"$ref": "#/components/schemas/ContextId"},
+          "output_lang": {"$ref": "#/components/schemas/OutputLang"}
+        }
+      },
+      "Session": {
+        "type": "object",
+        "required": ["session_id", "livekit_url", "token", "room", "expires_at"],
+        "additionalProperties": false,
+        "properties": {
+          "session_id": {"type": "string", "maxLength": 64},
+          "livekit_url": {"type": "string", "format": "uri", "pattern": "^wss://"},
+          "token": {"type": "string", "maxLength": 4096},
+          "room": {"type": "string", "pattern": "^conv-[0-9a-f-]{36}$"},
+          "expires_at": {"type": "string", "format": "date-time"}
+        }
+      },
+      "Alternative": {
+        "type": "object",
+        "required": ["gloss", "gloss_id", "p"],
+        "additionalProperties": false,
+        "properties": {
+          "gloss": {"type": "string", "maxLength": 64},
+          "gloss_id": {"$ref": "#/components/schemas/GlossId"},
+          "p": {"type": "number", "minimum": 0, "maximum": 1}
+        }
+      },
+      "RecognizedSign": {
+        "type": "object",
+        "required": ["index", "gloss", "gloss_id", "start_s", "end_s", "confidence", "uncertain", "alternatives"],
+        "additionalProperties": false,
+        "properties": {
+          "index": {"type": "integer", "minimum": 0},
+          "gloss": {"type": "string", "maxLength": 64},
+          "gloss_id": {"$ref": "#/components/schemas/GlossId"},
+          "start_s": {"type": "number", "minimum": 0},
+          "end_s": {"type": "number", "minimum": 0},
+          "confidence": {"type": "number", "minimum": 0, "maximum": 1},
+          "uncertain": {"type": "boolean"},
+          "alternatives": {"type": "array", "items": {"$ref": "#/components/schemas/Alternative"}, "maxItems": 3}
+        }
+      },
+      "RemovedSpan": {
+        "type": "object",
+        "required": ["start_s", "end_s", "reason"],
+        "additionalProperties": false,
+        "properties": {
+          "start_s": {"type": "number", "minimum": 0},
+          "end_s": {"type": "number", "minimum": 0},
+          "reason": {"type": "string", "enum": ["false_start", "repetition", "no_sign"]}
+        }
+      },
+      "Pause": {
+        "type": "object",
+        "required": ["start_s", "end_s"],
+        "additionalProperties": false,
+        "properties": {
+          "start_s": {"type": "number", "minimum": 0},
+          "end_s": {"type": "number", "minimum": 0}
+        }
+      },
+      "Recognition": {
+        "type": "object",
+        "required": ["segment_id", "duration_s", "model_version", "signs", "removed", "pauses"],
+        "additionalProperties": false,
+        "properties": {
+          "segment_id": {"type": "string", "maxLength": 32},
+          "duration_s": {"type": "number", "minimum": 0, "maximum": 40},
+          "model_version": {"type": "string", "maxLength": 48},
+          "signs": {"type": "array", "items": {"$ref": "#/components/schemas/RecognizedSign"}, "maxItems": 200},
+          "removed": {"type": "array", "items": {"$ref": "#/components/schemas/RemovedSpan"}, "maxItems": 200},
+          "pauses": {"type": "array", "items": {"$ref": "#/components/schemas/Pause"}, "maxItems": 200}
+        }
+      },
+      "TranslateRequest": {
+        "type": "object",
+        "required": ["recognition", "context", "targets"],
+        "additionalProperties": false,
+        "properties": {
+          "recognition": {"$ref": "#/components/schemas/Recognition"},
+          "context": {"$ref": "#/components/schemas/ContextId"},
+          "targets": {"type": "array", "items": {"$ref": "#/components/schemas/OutputLang"}, "minItems": 1, "maxItems": 3, "uniqueItems": true}
+        }
+      },
+      "Translation": {
+        "type": "object",
+        "required": ["uncertain"],
+        "additionalProperties": false,
+        "description": "One field per requested target; targets not requested are omitted.",
+        "properties": {
+          "darija": {"type": "string", "maxLength": 1000},
+          "arabic": {"type": "string", "maxLength": 1000},
+          "french": {"type": "string", "maxLength": 1000},
+          "uncertain": {"type": "array", "items": {"$ref": "#/components/schemas/GlossId"}, "maxItems": 200}
+        }
+      },
+      "TtsRequest": {
+        "type": "object",
+        "required": ["text", "lang"],
+        "additionalProperties": false,
+        "properties": {
+          "text": {"type": "string", "minLength": 1, "maxLength": 500},
+          "lang": {"$ref": "#/components/schemas/OutputLang"}
+        }
+      },
+      "AsrResponse": {
+        "type": "object",
+        "required": ["text", "lang", "confidence"],
+        "additionalProperties": false,
+        "properties": {
+          "text": {"type": "string", "maxLength": 2000},
+          "lang": {"$ref": "#/components/schemas/SpeechLang"},
+          "confidence": {"type": "number", "minimum": 0, "maximum": 1}
+        }
+      },
+      "GlossRequest": {
+        "type": "object",
+        "required": ["text", "lang", "context"],
+        "additionalProperties": false,
+        "properties": {
+          "text": {"type": "string", "minLength": 1, "maxLength": 1000},
+          "lang": {"$ref": "#/components/schemas/SpeechLang"},
+          "context": {"$ref": "#/components/schemas/ContextId"}
+        }
+      },
+      "GlossSign": {
+        "type": "object",
+        "required": ["gloss", "gloss_id", "clip_url"],
+        "additionalProperties": false,
+        "properties": {
+          "gloss": {"type": "string", "maxLength": 64},
+          "gloss_id": {"$ref": "#/components/schemas/GlossId"},
+          "clip_url": {"type": "string", "format": "uri", "pattern": "^https://"}
+        }
+      },
+      "GlossResponse": {
+        "type": "object",
+        "required": ["text_display", "signs", "fingerspell", "unknown"],
+        "additionalProperties": false,
+        "properties": {
+          "text_display": {"type": "string", "maxLength": 1000},
+          "signs": {"type": "array", "items": {"$ref": "#/components/schemas/GlossSign"}, "maxItems": 100},
+          "fingerspell": {"type": "array", "items": {"type": "string", "maxLength": 64}, "maxItems": 50},
+          "unknown": {"type": "array", "items": {"type": "string", "maxLength": 64}, "maxItems": 50}
+        }
+      },
+      "Phrase": {
+        "type": "object",
+        "required": ["id", "icon", "darija", "arabic", "french"],
+        "additionalProperties": false,
+        "properties": {
+          "id": {"type": "string", "pattern": "^[a-z0-9_]{1,48}$"},
+          "icon": {"type": "string", "maxLength": 32},
+          "darija": {"type": "string", "maxLength": 200},
+          "arabic": {"type": "string", "maxLength": 200},
+          "french": {"type": "string", "maxLength": 200}
+        }
+      },
+      "PhraseList": {"type": "array", "items": {"$ref": "#/components/schemas/Phrase"}, "maxItems": 100},
+
+      "WorkerReady": {
+        "type": "object",
+        "required": ["v", "type", "data"],
+        "additionalProperties": false,
+        "properties": {
+          "v": {"const": 1},
+          "type": {"const": "worker.ready"},
+          "data": {"type": "object", "required": ["model_version"], "additionalProperties": false, "properties": {"model_version": {"type": "string", "maxLength": 48}}}
+        }
+      },
+      "SigningStarted": {
+        "type": "object",
+        "required": ["v", "type", "data"],
+        "additionalProperties": false,
+        "properties": {
+          "v": {"const": 1},
+          "type": {"const": "signing.started"},
+          "data": {"$ref": "#/components/schemas/SegmentEvent"}
+        }
+      },
+      "SigningEnded": {
+        "type": "object",
+        "required": ["v", "type", "data"],
+        "additionalProperties": false,
+        "properties": {
+          "v": {"const": 1},
+          "type": {"const": "signing.ended"},
+          "data": {"$ref": "#/components/schemas/SegmentEvent"}
+        }
+      },
+      "SegmentEvent": {
+        "type": "object",
+        "required": ["segment_id", "t"],
+        "additionalProperties": false,
+        "properties": {
+          "segment_id": {"type": "string", "maxLength": 32},
+          "t": {"type": "number", "minimum": 0, "description": "Seconds since the worker joined the room"}
+        }
+      },
+      "RecognitionPartial": {
+        "type": "object",
+        "required": ["v", "type", "data"],
+        "additionalProperties": false,
+        "properties": {
+          "v": {"const": 1},
+          "type": {"const": "recognition.partial"},
+          "data": {"$ref": "#/components/schemas/Recognition"}
+        }
+      },
+      "RecognitionFinal": {
+        "type": "object",
+        "required": ["v", "type", "data"],
+        "additionalProperties": false,
+        "properties": {
+          "v": {"const": 1},
+          "type": {"const": "recognition.final"},
+          "data": {"$ref": "#/components/schemas/Recognition"}
+        }
+      },
+      "QualityWarning": {
+        "type": "object",
+        "required": ["v", "type", "data"],
+        "additionalProperties": false,
+        "properties": {
+          "v": {"const": 1},
+          "type": {"const": "quality.warning"},
+          "data": {
+            "type": "object",
+            "required": ["reason"],
+            "additionalProperties": false,
+            "properties": {
+              "reason": {"type": "string", "enum": ["low_fps", "no_person", "hands_out_of_frame", "too_dark"]},
+              "measured_fps": {"type": "number", "minimum": 0}
+            }
+          }
+        }
+      },
+      "WorkerError": {
+        "type": "object",
+        "required": ["v", "type", "data"],
+        "additionalProperties": false,
+        "properties": {
+          "v": {"const": 1},
+          "type": {"const": "error"},
+          "data": {
+            "type": "object",
+            "required": ["code", "message"],
+            "additionalProperties": false,
+            "properties": {
+              "code": {"type": "string", "enum": ["MODEL_LOAD_FAILED", "PIPELINE_FAILED", "INTERNAL_ERROR"]},
+              "message": {"type": "string", "maxLength": 300}
+            }
+          }
+        }
+      },
+      "WorkerMessage": {
+        "description": "Any message the worker publishes on LiveKit topic 'ishara'.",
+        "oneOf": [
+          {"$ref": "#/components/schemas/WorkerReady"},
+          {"$ref": "#/components/schemas/SigningStarted"},
+          {"$ref": "#/components/schemas/SigningEnded"},
+          {"$ref": "#/components/schemas/RecognitionPartial"},
+          {"$ref": "#/components/schemas/RecognitionFinal"},
+          {"$ref": "#/components/schemas/QualityWarning"},
+          {"$ref": "#/components/schemas/WorkerError"}
+        ],
+        "discriminator": {
+          "propertyName": "type",
+          "mapping": {
+            "worker.ready": "#/components/schemas/WorkerReady",
+            "signing.started": "#/components/schemas/SigningStarted",
+            "signing.ended": "#/components/schemas/SigningEnded",
+            "recognition.partial": "#/components/schemas/RecognitionPartial",
+            "recognition.final": "#/components/schemas/RecognitionFinal",
+            "quality.warning": "#/components/schemas/QualityWarning",
+            "error": "#/components/schemas/WorkerError"
+          }
+        }
+      },
+      "ControlReset": {
+        "type": "object",
+        "required": ["v", "type", "data"],
+        "additionalProperties": false,
+        "properties": {
+          "v": {"const": 1},
+          "type": {"const": "control.reset"},
+          "data": {"type": "object", "additionalProperties": false, "properties": {}}
+        }
+      },
+      "ControlContext": {
+        "type": "object",
+        "required": ["v", "type", "data"],
+        "additionalProperties": false,
+        "properties": {
+          "v": {"const": 1},
+          "type": {"const": "control.context"},
+          "data": {"type": "object", "required": ["context"], "additionalProperties": false, "properties": {"context": {"$ref": "#/components/schemas/ContextId"}}}
+        }
+      },
+      "BrowserMessage": {
+        "description": "Any message the browser publishes on LiveKit topic 'ishara'.",
+        "oneOf": [
+          {"$ref": "#/components/schemas/ControlReset"},
+          {"$ref": "#/components/schemas/ControlContext"}
+        ],
+        "discriminator": {
+          "propertyName": "type",
+          "mapping": {
+            "control.reset": "#/components/schemas/ControlReset",
+            "control.context": "#/components/schemas/ControlContext"
+          }
+        }
+      }
+    }
+  }
+}

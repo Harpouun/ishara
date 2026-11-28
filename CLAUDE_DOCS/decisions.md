@@ -129,11 +129,13 @@
 - **Decision:** `ishara.data.references` turns recordings (`<videos>/<gloss_id>/*.mp4`, repetitions separated by lowering the hands) into reference clips through the worker's own extractor and segmenter. `ishara.export --references` adds them to each sign's MSL clips; a vocabulary entry without `msl_gloss` relies on them alone, and `ishara.data.clips` cuts its playback clip from the first repetition. The MSL split stays fixed by `SPLIT_VOCAB` (vocab-v1) whatever vocabulary is exported. `configs/vocab-v2.json`: 22 signs for pharmacy sentences, each from one source: 16 MoSL signs from MSL and 6 Arabic Sign Language signs from KArSL (`ishara.data.karsl`: pain, headache, fever, sick, two, three), whose MediaPipe landmarks are published (CC BY-SA 4.0) with the source frame shape recovered from body proportions. KArSL playback clips are skeleton renderings, since only landmarks are published.
 - **Why:** The demo needs whole sentences (I, pain, fever, two, day, medicine, yes, no) and MSL has none of those signs. The recogniser compares against reference clips, so new signs need recordings, not retraining (minutes on CPU). More reference signers measured as the largest gain (72% to 85% on MINDS, `ai/reports` section 1).
 - **Alternatives:** Ben Zaid's MoSL dataset has I, pain, cough, two, how much and yes as MoSL signs, but its videos are not public (requested from the authors; replaces the KArSL signs when it arrives); retraining a classifier (needs many clips per sign). No source has I, cough, how much or no, so they are not in vocab-v2.
+- **Update (vocab-v3, `isolated-a-0.6`):** a sign with KArSL references from 3 signers is recognised far better for a new signer than an MSL sign with one or two clips (held-out signer 89 to 100% against leave-one-clip-out 0 to 67% for eat, help, water). vocab-v3 moves eat, help, doctor and medicine to KArSL and adds cold, allergy and diarrhea: 25 signs, 91% mean right per measurable sign against 85% for vocab-v2 (`ai/reports` section 6). Child and thank you stay MSL: their KArSL versions measured worse in this vocabulary.
 - **Status:** Accepted. Enrolled signs are signer-dependent (known-issues #21)
 
 ---
 
 ## Change Log
+- 2026-11-29 00:30 UTC | ADR-017 update: vocab-v3, 25 signs | Fatih (feat/ai-vocab-v3)
 - 2026-11-28 23:30 UTC | ADR-017: vocab-v2 sources (MSL + KArSL), 22 signs | Fatih (feat/ai-enrolled-references)
 - 2026-11-28 22:30 UTC | ADR-017 enrolled reference clips | Fatih (feat/ai-enrolled-references)
 - 2026-11-28 21:00 UTC | ADR-016 aspect correction at extraction; ADR-011 numbers for isolated-a-0.4 | Fatih (fix/ai-portrait-aspect)

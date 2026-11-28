@@ -81,29 +81,28 @@ exists az cognitiveservices account show -g "$RG" -n "$SPEECH" ||
 SPEECH_KEY=$(az cognitiveservices account keys list -g "$RG" -n "$SPEECH" --query key1 -o tsv)
 
 # Apps start from a placeholder image; the deploy workflow replaces it with the real one.
+# One replica always runs: scaling to zero made the first request after idle wait 10 to 30 s for a
+# cold start, longer than the front end's request timeouts.
+MIN_REPLICAS=1
 create_app() {
-  local name=$1 port=$2 min=$3
-  exists az containerapp show -g "$RG" -n "$name" && return 0
+  local name=$1 port=$2
+  if exists az containerapp show -g "$RG" -n "$name"; then
+    az containerapp update -g "$RG" -n "$name" --min-replicas "$MIN_REPLICAS" -o none
+    return 0
+  fi
   az containerapp create -g "$RG" -n "$name" --environment "$ENV_NAME" \
     --image "$PLACEHOLDER_IMAGE" --target-port "$port" --ingress external \
-    --min-replicas "$min" --max-replicas 2 --cpu 0.5 --memory 1.0Gi \
+    --min-replicas "$MIN_REPLICAS" --max-replicas 2 --cpu 0.5 --memory 1.0Gi \
     --user-assigned "$PULL_ID_RES" -o none
-}
-
-# Created from a public placeholder image, an app keeps no registry setting, so attach it
-# separately (also repairs apps created by earlier runs).
-attach_registry() {
-  az containerapp registry set -g "$RG" -n "$1" --server "${ACR}.azurecr.io" --identity "$PULL_ID_RES" -o none
 }
 
 for stage in dev prod; do
   api="ishara-api-${stage}"; web="ishara-web-${stage}"
-  min=0; [ "$stage" = prod ] && min=1
   step "Apps $api and $web"
-  create_app "$api" 8000 "$min"
-  create_app "$web" 8080 "$min"
-  attach_registry "$api"
-  attach_registry "$web"
+  create_app "$api" 8000
+  create_app "$web" 8080
+  # Registry credentials are set by infra/azure/deploy-app.sh on an app's first deploy: the
+  # Express environment rejects identity pulls and drops registry entries no image uses.
   az containerapp secret set -g "$RG" -n "$api" --secrets "azure-speech-key=${SPEECH_KEY}" -o none
 done
 

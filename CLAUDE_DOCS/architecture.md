@@ -96,7 +96,8 @@ No database. All state is per conversation and in memory.
 ```
 frame (RGB, 30fps)
   -> ishara.features.extract.HolisticExtractor(rgb, ts_ms, rotation_deg): frame turned upright from its rotation
-       metadata, then pose 0..24 + face subset (27) + left hand 21 + right hand 21
+       metadata, then pose 0..24 + face subset (27) + left hand 21 + right hand 21, y rescaled as if the frame
+       were 16:9 (feature version 2, ADR-016), so portrait and landscape phones give the same body proportions
   -> ishara.segment.PauseSegmenter: wrist above the rest line = signing;
        0.25 s hands down closes one sign, 1.5 s closes the message (contract segment); durations measured on
        frame timestamps, so any frame rate from 20 fps up behaves the same
@@ -130,7 +131,7 @@ python -m worker dev|start   (worker/__main__.py)
         (drops the oldest frame when full; pixels passed on as received, never rotated or resized here)
   pipeline.SignPipeline (one per sign-cam stream):
      one extraction thread per stream (MediaPipe VIDEO mode is stateful):
-        ishara HolisticExtractor(rgb, ts_ms, rotation_deg) turns the frame upright
+        ishara HolisticExtractor(rgb, ts_ms, rotation_deg) turns the frame upright and corrects for its shape
         -> ishara PauseSegmenter (durations in seconds; 1024-frame cap per message lives there)
      each Sign -> Recogniser.recognise_sign on the shared pool
      one ordered result loop: signing.started, recognition.partial per sign, signing.ended, recognition.final
@@ -221,6 +222,7 @@ Full requirements in `security.md`.
 ---
 
 ## Change Log
+- 2026-11-28 21:00 UTC | Feature version 2: HolisticExtractor corrects landmarks for the frame's shape; the segmenter's aspect argument (17:30 entry) is removed because its input is already corrected | Fatih (fix/ai-portrait-aspect)
 - 2026-11-28 19:30 UTC | Recogniser rejects movements that match no vocabulary sign (no hands, or best cosine below score_floor) as removed no_sign | Fatih (fix/ai-open-set-rejection, after Haroun's end-to-end findings)
 - 2026-11-28 17:30 UTC | Pause segmenter places its rest line using the upright frame's aspect: on portrait phones hands never counted as down, so signs were cut every 5 s and messages only at 1024 frames | Haroun (fix/ai-rest-line-aspect), for Fatih's review
 - 2026-11-28 16:55 UTC | Worker image installs EGL and GLES (MediaPipe's tasks library needs them on CPU) and the build fails if MediaPipe's native library cannot load | Haroun (fix/wk-mediapipe-libs)

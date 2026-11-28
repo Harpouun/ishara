@@ -69,13 +69,6 @@ class Recognises(Protocol):
     ) -> dict: ...
 
 
-def upright_aspect(rgb: np.ndarray, rotation_deg: int) -> float:
-    """Width / height of the frame once ishara.features turns it upright. The segmenter needs it
-    to place its rest line; a quarter turn swaps the sides."""
-    height, width = rgb.shape[:2]
-    return height / width if rotation_deg % 180 else width / height
-
-
 class CaptureClock:
     """Frame capture timestamps (microseconds) -> seconds since the worker joined the room.
 
@@ -247,8 +240,7 @@ class SignPipeline:
         # MediaPipe rejects a timestamp that does not increase, even by rounding.
         ms = max(int(t * 1000), self._last_ms + 1)
         self._last_ms = ms
-        raw = self._extractor(rgb, ms, rotation_deg)
-        return self._segmenter.push(raw, t, upright_aspect(rgb, rotation_deg))
+        return self._segmenter.push(self._extractor(rgb, ms, rotation_deg), t)
 
     async def _process(
         self, loop: asyncio.AbstractEventLoop, rgb: np.ndarray, t: float, rotation_deg: int

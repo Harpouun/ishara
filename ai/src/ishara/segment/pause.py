@@ -14,7 +14,6 @@ from ishara.config import (
     MAX_SIGN_S,
     MESSAGE_END_S,
     MIN_SIGN_S,
-    REST_LINE_ASPECT,
     REST_LINE_SHOULDER_WIDTHS,
     REST_S,
 )
@@ -28,12 +27,10 @@ from ishara.features.layout import (
 )
 
 
-def hands_up(raw: np.ndarray, aspect: float = REST_LINE_ASPECT) -> bool:
+def hands_up(raw: np.ndarray) -> bool:
     """True when a wrist is above the rest line. Pose wrists back up the hand model, which drops out near the face.
-
-    aspect: width / height of the upright frame. Coordinates are fractions of frame width (x) and height (y), so the
-    shoulder width (x) is rescaled before it measures a vertical distance. Without this, a portrait phone frame puts
-    the line about 2.5 shoulder widths down instead of 0.8, below the frame, and hands never count as down."""
+    raw comes from ishara.features.extract in REFERENCE_ASPECT frame units, so the line sits at the same body height
+    in portrait and landscape frames (on raw portrait fractions it fell below the frame and hands never rested)."""
     shoulders = raw[[POSE_LEFT_SHOULDER, POSE_RIGHT_SHOULDER]]
     if not np.isfinite(shoulders[:, :2]).all():  # nobody in view, or the pose model lost the body
         return not np.isnan(raw[LEFT_HAND_START:]).all()
@@ -41,7 +38,7 @@ def hands_up(raw: np.ndarray, aspect: float = REST_LINE_ASPECT) -> bool:
     width = abs(shoulders[0, 0] - shoulders[1, 0])
     if width <= 0:
         return not np.isnan(raw[LEFT_HAND_START:]).all()
-    line = shoulder_y + REST_LINE_SHOULDER_WIDTHS * width * aspect / REST_LINE_ASPECT
+    line = shoulder_y + REST_LINE_SHOULDER_WIDTHS * width
     wrists = (raw[LEFT_HAND_START, 1], raw[RIGHT_HAND_START, 1], raw[POSE_LEFT_WRIST, 1], raw[POSE_RIGHT_WRIST, 1])
     return any(np.isfinite(y) and y < line for y in wrists)
 
@@ -89,10 +86,9 @@ class PauseSegmenter:
         self._pauses: list[tuple[float, float]] = []
         self._removed: list[tuple[float, float]] = []
 
-    def push(self, raw: np.ndarray, t: float, aspect: float = REST_LINE_ASPECT) -> list[Event]:
-        """aspect: width / height of the upright frame this raw frame came from (see hands_up)."""
+    def push(self, raw: np.ndarray, t: float) -> list[Event]:
         events: list[Event] = []
-        up = hands_up(raw, aspect)
+        up = hands_up(raw)
         if self._in_message:
             self._message_frames += 1
         if up:

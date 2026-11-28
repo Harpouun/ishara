@@ -39,7 +39,7 @@ src/ishara/segment/      pause.py (hands-down pause segmenter)
 src/ishara/models/       encoder.py (Encoder, CosFace, PrototypeRecogniser), dtw.py (baseline)
 src/ishara/data/         hf_landmarks.py, msl.py, clips.py, packed.py, augment.py, splits.py
 src/ishara/recognise.py  runtime for the worker (ONNX -> contract recognition JSON)
-src/ishara/train.py, eval.py, eval_segmentation.py, eval_robustness.py, export.py, deploy.py
+src/ishara/train.py, eval.py, eval_segmentation.py, eval_robustness.py, eval_portrait.py, export.py, deploy.py
 configs/                 *.yaml
 reports/                 vocab_counts.csv, eval summaries (small text files only)
 tests/                   feature shape and normalisation tests, export parity test

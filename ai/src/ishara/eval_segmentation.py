@@ -30,8 +30,8 @@ from ishara.train import embed
 TRIALS = 300
 SIGNS_PER_SEQUENCE = (2, 4)
 ENROL_CLIPS = 3
-GAPS = (0, C.REST_FRAMES + 2)  # no pause / a ~0.33 s hands-down pause
 STREAM_FPS = 30.0
+GAPS = (0, round(C.REST_S * STREAM_FPS) + 2)  # no pause / a ~0.33 s hands-down pause, in frames
 LEAD_IN_FRAMES = 10
 REST_WRIST_DROP = 2.0  # shoulder widths below the shoulders: clearly hands down
 
@@ -102,7 +102,7 @@ def main() -> None:
                 clip = pool[rng.integers(len(pool))].raw
                 parts.append(rest_frames(clip[0], LEAD_IN_FRAMES if not parts else gap))
                 parts.append(clip)
-            parts.append(rest_frames(parts[-1][-1], C.MESSAGE_END_FRAMES + 1))
+            parts.append(rest_frames(parts[-1][-1], int(C.MESSAGE_END_S * STREAM_FPS) + 2))
             pred = decode(model, torch.stack(protos), np.concatenate(parts), device)
             errors += edit_distance(pred, truth)
             total += len(truth)

@@ -2,7 +2,7 @@
 
 Chosen over sliding-window and motion-minimum segmentation (ADR-011). On chained clips of an unseen signer
 (ishara.eval_segmentation) a 0.33 s hands-down pause gives the right number of signs 98% of the time and a 28% sign
-error rate; without a pause, 48%.
+error rate; without a pause, 47%.
 """
 
 from dataclasses import dataclass, field
@@ -11,11 +11,11 @@ import numpy as np
 
 from ishara.config import (
     MAX_SEGMENT_FRAMES,
-    MAX_SIGN_FRAMES,
-    MESSAGE_END_FRAMES,
-    MIN_SIGN_FRAMES,
-    REST_FRAMES,
+    MAX_SIGN_S,
+    MESSAGE_END_S,
+    MIN_SIGN_S,
     REST_LINE_SHOULDER_WIDTHS,
+    REST_S,
 )
 from ishara.features.layout import (
     LEFT_HAND_START,
@@ -67,7 +67,8 @@ Event = SigningStarted | Sign | MessageEnded
 
 
 class PauseSegmenter:
-    """Feed one raw frame (K, 3) at a time with its time in seconds since the stream started."""
+    """Feed one raw frame (K, 3) at a time with its capture time in seconds. Thresholds are durations, so the
+    result does not depend on the camera frame rate; the frame bound only caps memory (contract: 1024 per message)."""
 
     def __init__(self) -> None:
         self.reset()
@@ -79,7 +80,6 @@ class PauseSegmenter:
         self._sign: list[np.ndarray] = []
         self._sign_start = 0.0
         self._last_up = 0.0
-        self._rest = 0
         self._rest_start: float | None = None
         self._pauses: list[tuple[float, float]] = []
         self._removed: list[tuple[float, float]] = []
@@ -99,18 +99,17 @@ class PauseSegmenter:
                 if self._rest_start is not None:
                     self._pauses.append((self._rest_start, t))
             self._rest_start = None
-            self._rest = 0
             self._last_up = t
             self._sign.append(raw)
-            if len(self._sign) >= MAX_SIGN_FRAMES:
+            if t - self._sign_start >= MAX_SIGN_S:
                 events.extend(self._close_sign(t))
         elif self._in_message:
-            self._rest += 1
             if self._rest_start is None:
                 self._rest_start = t
-            if self._sign and self._rest >= REST_FRAMES:
+            down_for = t - self._last_up
+            if self._sign and down_for >= REST_S:
                 events.extend(self._close_sign(self._last_up))
-            if self._rest >= MESSAGE_END_FRAMES:
+            if down_for >= MESSAGE_END_S:
                 events.append(self._end_message(t))
         if self._in_message and self._message_frames >= MAX_SEGMENT_FRAMES:
             events.extend(self._close_sign(t))
@@ -119,7 +118,7 @@ class PauseSegmenter:
 
     def _close_sign(self, end: float) -> list[Event]:
         frames, self._sign = self._sign, []
-        if len(frames) < MIN_SIGN_FRAMES:
+        if end - self._sign_start < MIN_SIGN_S:
             self._removed.append((self._sign_start, end))
             return []
         return [Sign(np.stack(frames), self._sign_start, end)]

@@ -7,11 +7,12 @@ import pytest
 
 from app.errors import ApiError, ErrorCode
 from app.schemas.translate import TranslateRequest
+from app.services.llm import LLMLimits
 from app.services.prompts import PromptStore
 from app.services.translation import LLMTranslator, numbers_in
 from tests.conftest import make_vocab
 from tests.contract import assert_matches, example
-from tests.fakes import ScriptedLLM, prompt_store, unavailable
+from tests.fakes import LIMITS, ScriptedLLM, prompt_store, unavailable
 
 GOOD = {
     "darija": "عندي الحريق فراسي هادي يومين.",
@@ -26,7 +27,7 @@ def request(**overrides: object) -> TranslateRequest:
 
 
 def run(llm: ScriptedLLM, req: TranslateRequest, prompts: PromptStore):
-    return asyncio.run(LLMTranslator(llm, prompts, make_vocab()).translate(req))
+    return asyncio.run(LLMTranslator(llm, prompts, make_vocab(), LIMITS).translate(req))
 
 
 def test_happy_path(tmp_path: Path) -> None:
@@ -126,3 +127,39 @@ def test_missing_prompt_is_llm_failed(tmp_path: Path) -> None:
 
 def test_numbers_in_normalises_digit_scripts() -> None:
     assert numbers_in("٣ و ۴ and 05") == {"3", "4", "5"}
+
+
+class SlowFirstLLM(ScriptedLLM):
+    """The first attempt hangs past its timeout; later attempts answer at once."""
+
+    async def generate_json(self, request, output_model):
+        if not self.requests:
+            self.requests.append(request)
+            await asyncio.sleep(5)
+        return await super().generate_json(request, output_model)
+
+
+def test_slow_attempt_times_out_and_is_retried(tmp_path: Path) -> None:
+    llm = SlowFirstLLM([GOOD])
+    limits = LLMLimits(attempt_timeout_s=0.05, budget_s=10.0)
+    translator = LLMTranslator(llm, prompt_store(tmp_path), make_vocab(), limits)
+    result = asyncio.run(translator.translate(request()))
+    assert result.darija == GOOD["darija"]
+    assert len(llm.requests) == 2
+
+
+def test_no_retry_when_budget_is_spent(tmp_path: Path) -> None:
+    now = [0.0]
+
+    class SlowFailingLLM(ScriptedLLM):
+        async def generate_json(self, request, output_model):
+            now[0] += 11.0  # the first attempt used most of the 12 s budget
+            return await super().generate_json(request, output_model)
+
+    llm = SlowFailingLLM([unavailable(), GOOD])
+    limits = LLMLimits(attempt_timeout_s=10.0, budget_s=12.0, clock=lambda: now[0])
+    translator = LLMTranslator(llm, prompt_store(tmp_path), make_vocab(), limits)
+    with pytest.raises(ApiError) as exc:
+        asyncio.run(translator.translate(request()))
+    assert exc.value.code is ErrorCode.LLM_FAILED
+    assert len(llm.requests) == 1

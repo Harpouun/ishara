@@ -29,6 +29,8 @@
 | `LLM_PROVIDER` | yes | no | `anthropic` (default) |
 | `LLM_MODEL` | yes | no | `claude-haiku-5-5` |
 | `LLM_EFFORT` | no | no | `low` (default), `medium` or `high`: model effort, traded against latency |
+| `LLM_TIMEOUT_S` | no | no | Per LLM attempt, default `10` |
+| `LLM_BUDGET_S` | no | no | All attempts of one `/translate` or `/gloss` call together, default `12`. Must stay under the front end's 14 s request timeout |
 | `ANTHROPIC_API_KEY` | yes | yes | |
 | `ELEVENLABS_API_KEY` | yes | yes | |
 | `ELEVENLABS_VOICE_DARIJA` | yes | no | Voice id |
@@ -76,5 +78,6 @@ Provider variables (LiveKit, Anthropic, ElevenLabs, Azure, `CLIPS_BASE_URL`, `VO
 ---
 
 ## Change Log
+- 2026-11-28 03:05 UTC | Added LLM_TIMEOUT_S and LLM_BUDGET_S | Haroun (feat/be-api)
 - 2026-11-28 02:10 UTC | Backend implemented: added MOCK_PROVIDERS, TRUSTED_PROXY_HOPS, MODEL_VERSION, LLM_EFFORT, CONTRACTS_DIR; documented startup checks | Haroun (feat/be-api)
 - 2026-11-28 00:30 UTC | Initial variable list from architecture | Fatih

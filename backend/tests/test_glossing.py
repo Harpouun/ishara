@@ -10,7 +10,7 @@ from app.schemas.speech import GlossRequest
 from app.services.glossing import LLMGlosser
 from tests.conftest import make_vocab
 from tests.contract import assert_matches, example
-from tests.fakes import ScriptedLLM, prompt_store
+from tests.fakes import LIMITS, ScriptedLLM, prompt_store
 
 CLIPS = "https://isharaclips.blob.core.windows.net/clips/"
 GOOD = {"signs": ["two", "medicine", "day", "after", "eat"], "fingerspell": [], "unknown": []}
@@ -18,7 +18,7 @@ GOOD = {"signs": ["two", "medicine", "day", "after", "eat"], "fingerspell": [], 
 
 def run(llm: ScriptedLLM, tmp_path: Path, **overrides: object):
     req = GlossRequest.model_validate({**example("gloss.request"), **overrides})
-    glosser = LLMGlosser(llm, prompt_store(tmp_path), make_vocab(), CLIPS)
+    glosser = LLMGlosser(llm, prompt_store(tmp_path), make_vocab(), CLIPS, LIMITS)
     return asyncio.run(glosser.gloss(req))
 
 

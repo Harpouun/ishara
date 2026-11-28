@@ -146,7 +146,7 @@ app/data/            contexts.json, phrases/<context>.json
 - **LLM requests** (`services/llm.py`). The system prompt is `app/prompts/<name>.md` and holds no request data. The first user turn starts with an optional trusted reference block (the vocabulary for `/gloss`, prompt-cached), followed by the request data in tags:
   - `/translate`: `<context>pharmacy</context>` and `<signs>[{"position","gloss_id","gloss","uncertain"}]</signs>`. Gloss labels come from `vocab.json`, never from the request, and every `gloss_id` must be in the vocabulary.
   - `/gloss`: `<vocabulary>[{"gloss_id","gloss"}]</vocabulary>`, then `<context>`, `<language>` and `<transcript>`. `<` and `>` in the transcript are replaced so it cannot close its tag.
-  - Output is constrained by a JSON schema, parsed with Pydantic and checked against the rules in `security.md`. `/gloss` also rejects `fingerspell` and `unknown` entries that do not appear in the transcript. On any failure the model's answer and a `<rejection>` reason are appended and the model is asked once more, then `LLM_FAILED`. A missing prompt file is `LLM_FAILED`, logged as `prompt_missing`.
+  - Output is constrained by a JSON schema, parsed with Pydantic and checked against the rules in `security.md`. `/gloss` also rejects `fingerspell` and `unknown` entries that do not appear in the transcript. On any failure the model's answer and a `<rejection>` reason are appended and the model is asked once more, then `LLM_FAILED`. All attempts share one budget (`LLM_BUDGET_S`, 12 s); each attempt is capped at the smaller of `LLM_TIMEOUT_S` and the time left, and no retry starts with under 2 s left, so the API always answers before the front end's 14 s timeout. A missing prompt file is `LLM_FAILED`, logged as `prompt_missing`.
 - **`/asr`** uses Azure AI Speech fast transcription, which accepts webm/opus (ADR-009). The format is sniffed from the bytes. Audio over 30 s, judged by the duration Azure reports, is `PAYLOAD_TOO_LARGE`. Confidence is the duration-weighted mean over phrases.
 - **`/tts`** streams ElevenLabs MP3. Provider errors are detected before the first byte, so they are always `TTS_FAILED`; a stream cut midway is logged and the UI keeps the text.
 - **Logs** are JSON with an allowlist of fields (request id, route template, status, latency, error code and reason). Uvicorn's access log is disabled because it prints raw paths.
@@ -170,6 +170,7 @@ Full requirements in `security.md`.
 ---
 
 ## Change Log
+- 2026-11-28 03:05 UTC | LLM calls run inside one overall time budget | Haroun (feat/be-api)
 - 2026-11-28 02:10 UTC | Added the API implementation section (modules, mock mode, vocab.json shape, LiveKit room and grant policy, LLM request format, ASR and TTS behaviour) | Haroun (feat/be-api)
 - 2026-11-28 00:50 UTC | Camera start: ideal 30 fps + measured check instead of hard min | Fatih review
 - 2026-11-28 00:30 UTC | Initial architecture seeded from team brief (server-side recognition via LiveKit, Azure hosting) | Fatih

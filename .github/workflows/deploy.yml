@@ -43,20 +43,28 @@ jobs:
           tenant-id: ${{ secrets.AZURE_TENANT_ID }}
           subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
 
+      # Images build on the runner: Azure for Students does not permit ACR Tasks (az acr build).
+      - name: Registry login
+        run: az acr login -n "$ACR"
+
       - name: API image
         if: hashFiles('backend/Dockerfile') != ''
         run: |
-          az acr build -r "$ACR" -t "ishara-api:$SHA" -f backend/Dockerfile .
-          az containerapp update -g "$RG" -n "ishara-api-$STAGE" --image "$ACR.azurecr.io/ishara-api:$SHA" -o none
+          image="$ACR.azurecr.io/ishara-api:$SHA"
+          docker build -f backend/Dockerfile -t "$image" .
+          docker push "$image"
+          az containerapp update -g "$RG" -n "ishara-api-$STAGE" --image "$image" -o none
 
       - name: Web image
         if: hashFiles('frontend/package-lock.json') != ''
         run: |
-          az acr build -r "$ACR" -t "ishara-web:$SHA" -f infra/web/Dockerfile \
+          image="$ACR.azurecr.io/ishara-web:$SHA"
+          docker build -f infra/web/Dockerfile -t "$image" \
             --build-arg "NEXT_PUBLIC_API_URL=https://ishara-api-$STAGE.$DOMAIN" \
             --build-arg "NEXT_PUBLIC_CLIPS_BASE_URL=https://$STORAGE.blob.core.windows.net/clips" \
             --build-arg "NEXT_PUBLIC_APP_ENV=$STAGE" .
-          az containerapp update -g "$RG" -n "ishara-web-$STAGE" --image "$ACR.azurecr.io/ishara-web:$SHA" -o none
+          docker push "$image"
+          az containerapp update -g "$RG" -n "ishara-web-$STAGE" --image "$image" -o none
 
       - name: Smoke test
         if: hashFiles('backend/Dockerfile') != ''

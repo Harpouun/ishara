@@ -227,7 +227,12 @@ configure_app() {
     [ "$DRY_RUN" = 1 ] || after=$(az containerapp show -g "$RG" -n "$app" --query properties.latestRevisionName -o tsv)
     if [ "$after" = "$before" ]; then
       [ "$DRY_RUN" = 1 ] && echo "  [dry-run] only if the update above creates no new revision:"
-      write az containerapp revision restart -g "$RG" -n "$app" --revision "$before" -o none
+      # Express environments reject revision restart; stopping and starting the app is the
+      # supported way to make running replicas read changed secrets.
+      local app_url
+      app_url="https://management.azure.com$(az containerapp show -g "$RG" -n "$app" --query id -o tsv)"
+      write az rest --method post --url "${app_url}/stop?api-version=2025-07-01" -o none
+      write az rest --method post --url "${app_url}/start?api-version=2025-07-01" -o none
     fi
   fi
 }

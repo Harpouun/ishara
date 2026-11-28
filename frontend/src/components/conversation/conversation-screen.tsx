@@ -1,10 +1,9 @@
 "use client";
 
-import { ArrowLeftRight, FlipVertical2, Power, WifiOff } from "lucide-react";
+import { Hand, Mic, Power, WifiOff } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useRef, useState } from "react";
-import { DemoBadge } from "@/components/app-header";
 import { Button } from "@/components/ui/button";
 import { PlaceIcon } from "@/components/ui/place-icon";
 import { LangScope, useLang, useT } from "@/lib/i18n/provider";
@@ -13,7 +12,7 @@ import { useOnline } from "@/lib/use-online";
 import { cn } from "@/lib/utils";
 import { DeafPanel } from "./deaf-panel";
 import { HearingPanel } from "./hearing-panel";
-import { useConversation } from "./use-conversation";
+import { useConversation, type View } from "./use-conversation";
 
 export function ConversationScreen() {
   const { conversation, uiLang } = useAppState();
@@ -45,8 +44,6 @@ function ActiveConversation({ conversation }: { conversation: Conversation }) {
   const { uiLang, setConversation } = useAppState();
   const videoRef = useRef<HTMLVideoElement>(null);
   const model = useConversation(conversation, uiLang, videoRef);
-  // The phone lies flat on the counter between the two people, so the staff half starts turned toward them.
-  const [faceAway, setFaceAway] = useState(true);
   const [phrasesOpen, setPhrasesOpen] = useState(false);
   const { close } = model.actions;
 
@@ -67,9 +64,7 @@ function ActiveConversation({ conversation }: { conversation: Conversation }) {
         <ControlBar
           conversation={conversation}
           hearingTurn={hearingTurn}
-          onSwitchTurn={() => model.setView(hearingTurn ? "deaf" : "hearing")}
-          faceAway={faceAway}
-          setFaceAway={setFaceAway}
+          onTurn={model.setView}
           onEnd={end}
         />
       </LangScope>
@@ -80,7 +75,7 @@ function ActiveConversation({ conversation }: { conversation: Conversation }) {
       </LangScope>
 
       {hearingTurn && (
-        <LangScope lang={conversation.outputLang} as="section" className={cn("min-h-0 min-w-0", faceAway && "face-away")}>
+        <LangScope lang={conversation.outputLang} as="section" className="min-h-0 min-w-0">
           <HearingHeading />
           <HearingPanel model={model} />
         </LangScope>
@@ -111,16 +106,12 @@ function PageTitle() {
 function ControlBar({
   conversation,
   hearingTurn,
-  onSwitchTurn,
-  faceAway,
-  setFaceAway,
+  onTurn,
   onEnd,
 }: {
   conversation: Conversation;
   hearingTurn: boolean;
-  onSwitchTurn(): void;
-  faceAway: boolean;
-  setFaceAway(v: boolean): void;
+  onTurn(view: View): void;
   onEnd(): void;
 }) {
   const t = useT();
@@ -128,64 +119,77 @@ function ControlBar({
   const online = useOnline();
   const [confirming, setConfirming] = useState(false);
 
-  return (
-    <div className="flex items-center justify-between gap-2 border-b-2 border-ink bg-paper px-3 py-2">
-      <div className="flex min-w-0 items-center gap-2">
-                <span className="inline-flex min-h-12 min-w-0 items-center gap-2 rounded-full bg-paper-sunk py-1 ps-1 pe-3 text-base font-medium">
-          <PlaceIcon name={conversation.context.icon} className="size-10" />
-          <span className="truncate">{conversation.context.label[lang]}</span>
-        </span>
-        <span className="hidden sm:inline-flex">
-          <DemoBadge />
-        </span>
-      </div>
-
-
-      <div className="flex shrink-0 items-center gap-2">
-        {!online && (
-          // An icon, not a sentence: the bar must stay one row and the deaf person may not read.
-          <span role="status" aria-label={t.offline} title={t.offline} className="grid size-12 place-items-center rounded-full bg-ink text-paper">
-            <WifiOff aria-hidden className="size-6" strokeWidth={2.25} />
-          </span>
-        )}
-        <Button
-          variant="outline"
-          onClick={onSwitchTurn}
-          aria-label={t.conversation.switchTurn}
-          title={t.conversation.switchTurn}
-          className="size-12 px-0"
-        >
-          <ArrowLeftRight aria-hidden className="size-5" />
+  if (confirming) {
+    return (
+      <div role="group" aria-label={t.conversation.endConfirm} className="flex min-h-16 items-center gap-2 border-b border-paper-line bg-paper px-3 py-2">
+        <span className="min-w-0 flex-1 text-base font-semibold">{t.conversation.endConfirm}</span>
+        <Button variant="outline" onClick={() => setConfirming(false)} autoFocus>
+          {t.conversation.endNo}
         </Button>
-        {hearingTurn && (
-          <Button
-            variant={faceAway ? "solid" : "outline"}
-            aria-pressed={faceAway}
-            onClick={() => setFaceAway(!faceAway)}
-            aria-label={t.conversation.flip}
-            title={t.conversation.flip}
-            className="size-12 px-0"
-          >
-            <FlipVertical2 aria-hidden className="size-5" />
-          </Button>
-        )}
-        {confirming ? (
-          <div role="group" aria-label={t.conversation.endConfirm} className="flex items-center gap-2">
-            <span className="text-base font-medium">{t.conversation.endConfirm}</span>
-            <Button variant="solid" onClick={onEnd}>
-              {t.conversation.endYes}
-            </Button>
-            <Button variant="outline" onClick={() => setConfirming(false)} autoFocus>
-              {t.conversation.endNo}
-            </Button>
-          </div>
-        ) : (
-          <Button variant="outline" onClick={() => setConfirming(true)} aria-label={t.conversation.end} className="max-[400px]:size-12 max-[400px]:px-0">
-            <Power aria-hidden className="size-5" />
-            <span className="max-[400px]:sr-only">{t.conversation.end}</span>
-          </Button>
-        )}
+        <Button variant="solid" onClick={onEnd}>
+          {t.conversation.endYes}
+        </Button>
       </div>
+    );
+  }
+
+  return (
+    <div className="flex min-h-16 items-center gap-2 border-b border-paper-line bg-paper px-3 py-2">
+      <span className="inline-flex min-h-12 min-w-0 flex-1 items-center gap-2 py-1 text-base font-semibold">
+        <PlaceIcon name={conversation.context.icon} className="size-10" />
+        <span className="truncate">{conversation.context.label[lang]}</span>
+      </span>
+      {!online && (
+        // An icon, not a sentence: the bar must stay one row and the deaf person may not read.
+        <span role="status" aria-label={t.offline} title={t.offline} className="grid size-10 shrink-0 place-items-center rounded-full bg-ink text-paper">
+          <WifiOff aria-hidden className="size-5" strokeWidth={2.25} />
+        </span>
+      )}
+      <TurnSwitch hearingTurn={hearingTurn} onTurn={onTurn} label={t.conversation.switchTurn} deafLabel={t.conversation.deafSide} hearingLabel={t.conversation.hearingSide} />
+      <Button variant="ghost" onClick={() => setConfirming(true)} aria-label={t.conversation.end} title={t.conversation.end} className="size-12 shrink-0 px-0">
+        <Power aria-hidden className="size-6" />
+      </Button>
+    </div>
+  );
+}
+
+/** Whose turn the screen shows, as two pictures: a hand for the deaf person, a microphone for the staff. */
+function TurnSwitch({
+  hearingTurn,
+  onTurn,
+  label,
+  deafLabel,
+  hearingLabel,
+}: {
+  hearingTurn: boolean;
+  onTurn(view: View): void;
+  label: string;
+  deafLabel: string;
+  hearingLabel: string;
+}) {
+  const options = [
+    { view: "deaf" as const, active: !hearingTurn, icon: Hand, name: deafLabel },
+    { view: "hearing" as const, active: hearingTurn, icon: Mic, name: hearingLabel },
+  ];
+  return (
+    <div role="radiogroup" aria-label={label} className="flex shrink-0 gap-1 rounded-full bg-paper-sunk p-1">
+      {options.map(({ view, active, icon: Icon, name }) => (
+        <button
+          key={view}
+          type="button"
+          role="radio"
+          aria-checked={active}
+          aria-label={name}
+          title={name}
+          onClick={() => onTurn(view)}
+          className={cn(
+            "grid size-11 place-items-center rounded-full transition-[background-color,color] duration-150",
+            active ? "bg-ink text-paper" : "text-ink hover:bg-paper-line/50",
+          )}
+        >
+          <Icon aria-hidden className="size-5" strokeWidth={2.25} />
+        </button>
+      ))}
     </div>
   );
 }

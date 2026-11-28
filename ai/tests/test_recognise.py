@@ -49,6 +49,7 @@ def model_dir(tmp_path_factory):
         "inputs": {"features": [1, WINDOW_FRAMES, FEATURE_DIM], "mask": [1, WINDOW_FRAMES]},
     }
     (d / "manifest.json").write_text(json.dumps(manifest), encoding="utf-8")
+    (d / "holistic_landmarker.task").write_bytes(b"test")
     return d, model
 
 

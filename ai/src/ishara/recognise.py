@@ -15,6 +15,7 @@ from ishara.segment import MessageEnded, Sign
 
 FIRST_SIGN_INDEX = 2  # vocab.json: 0 = blank, 1 = false start, signs from 2 (shared with the API)
 MAX_DURATION_S = 40.0  # contract bound on Recognition.duration_s
+LANDMARKER_FILE = "holistic_landmarker.task"  # MediaPipe model shipped in the same directory
 
 
 class ModelError(RuntimeError):
@@ -50,6 +51,9 @@ class Recogniser:
         self.signs = self._parse_vocab(vocab)
         self.model_version: str = manifest["model_version"]
         self.threshold = float(manifest["confidence_threshold"])
+        self.landmarker_path = model_dir / LANDMARKER_FILE
+        if not self.landmarker_path.exists():
+            raise ModelError(f"missing {LANDMARKER_FILE}")
         onnx_path = model_dir / f"recogniser-{self.model_version}.onnx"
         if not onnx_path.exists():
             raise ModelError(f"missing {onnx_path.name}")

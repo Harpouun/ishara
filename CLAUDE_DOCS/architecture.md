@@ -84,8 +84,8 @@ No database. All state is per conversation and in memory.
 | LiveKit room | Participants, tracks | Ends with the conversation or when the token expires (30 min) |
 | Worker memory | Rolling feature buffer for the current segment | Cleared after each segment |
 | Browser state | Confirmed signs, last translation, chosen context | Tab lifetime; never persisted |
-| Azure Blob `clips/` | One MP4 per gloss, `<gloss_id>.mp4`, from the MSL dataset | Static |
-| Azure Blob `models/` | `recogniser-<version>.onnx`, `vocab.json`, `manifest.json` | Versioned; worker loads `MODEL_VERSION` |
+| Azure Blob `clips/` | One MP4 per gloss, `<gloss_id>.mp4`, from the MSL dataset (`python -m ishara.data.clips`: at most 480p, H.264, 25 fps, no audio) | Static |
+| Azure Blob `models/` | `<version>/recogniser-<version>.onnx`, `vocab.json`, `manifest.json`, `holistic_landmarker.task` | Versioned prefix; worker and API load `MODEL_VERSION` |
 | Repo `backend/app/data/` | `contexts.json`, `phrases/<context>.json` | In git |
 
 ---
@@ -118,7 +118,7 @@ frame (RGB, 30fps)
 | API | Azure Container Apps, image from GitHub Container Registry | `dev` -> `ishara-api-dev`, `main` -> `ishara-api` |
 | Worker | Docker image; GPU host chosen by Fatih (candidates: Azure Container Apps serverless GPU, Modal, RunPod). CPU locally until then | Same tags as the API |
 | LiveKit | LiveKit Cloud, one project per environment | Manual config |
-| Clips, models | Azure Blob Storage | Uploaded by `ai/` scripts; never by CI on pull requests |
+| Clips, models | Azure Blob Storage | `python -m ishara.deploy` by the AI lead; never by CI on pull requests |
 
 ---
 
@@ -138,6 +138,7 @@ Full requirements in `security.md`.
 ---
 
 ## Change Log
+- 2026-11-28 13:45 UTC | Blob layout for model folders and clips; deploy script | Fatih (feat/ai-recogniser)
 - 2026-11-28 13:30 UTC | Recognition pipeline replaced with the implemented one: pause segmenter + embedding recogniser with prototypes (ADR-011) | Fatih (feat/ai-recogniser)
 - 2026-11-28 00:50 UTC | Camera start: ideal 30 fps + measured check instead of hard min | Fatih review
 - 2026-11-28 00:30 UTC | Initial architecture seeded from team brief (server-side recognition via LiveKit, Azure hosting) | Fatih

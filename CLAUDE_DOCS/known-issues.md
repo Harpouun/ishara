@@ -19,7 +19,7 @@
 | 5 | Medium | **Clip library rights.** MSL clips were collected from online videos | `ai/`, `frontend/` | CC BY 4.0 credit in the app's About screen and README; check original sources before any public deployment beyond the demo |
 | 6 | Low | **Name overlap** with Isharatech (Cadi Ayyad) | pitch | Team kept "Ishara". The pitch acknowledges Isharatech by name |
 | 7 | Low | **Darija STT quality unknown** (Azure `ar-MA`) | `backend/` | Typed input is the fallback path in the UI |
-| 8 | Medium | **Signs must be separated by a brief hands-down pause.** Continuous signing without pauses is not separated (lab: 77% sign error rate) | `ai/`, `frontend/` | UI instruction "lower your hands after each sign" (Zakaria). CTC once continuous MoSL data exists |
+| 8 | Medium | **Signs must be separated by a brief hands-down pause.** Without a pause the sign error rate is 48% against 28% with one (`ai/reports/eval-2026-11-28.md`) | `ai/`, `frontend/` | UI instruction "lower your hands after each sign" (Zakaria). CTC once continuous MoSL data exists |
 | 9 | Medium | **Pre-training data licences unconfirmed** (KSL, MINDS-Libras, LIBRAS-UFOP, INCLUDE-50 via Hugging Face) | `ai/` | Fine for the demo; confirm before public release; credits in the model manifest |
 | 10 | High | **Worker not implemented.** No service loads the recogniser yet | `worker/` | `ishara.features`, `ishara.segment`, `ishara.recognise` are ready to import (see `ai/CLAUDE.md`) |
 

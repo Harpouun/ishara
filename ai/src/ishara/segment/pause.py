@@ -1,8 +1,8 @@
 """Pause segmenter: one sign = hands up until a short hands-down pause; one message ends after a long pause.
 
-Chosen over sliding-window and motion-minimum segmentation by the lab test of 2026-11-28 (chained clips of an
-unseen signer): with a 0.3 s hands-down pause it reached a 34% sign error rate and the right sign count 82% of the
-time; without a pause every method failed. See decisions.md ADR-011.
+Chosen over sliding-window and motion-minimum segmentation (ADR-011). On chained clips of an unseen signer
+(ishara.eval_segmentation) a 0.33 s hands-down pause gives the right number of signs 98% of the time and a 28% sign
+error rate; without a pause, 48%.
 """
 
 from dataclasses import dataclass, field
@@ -29,9 +29,12 @@ from ishara.features.layout import (
 
 def hands_up(raw: np.ndarray) -> bool:
     """True when a wrist is above the rest line. Pose wrists back up the hand model, which drops out near the face."""
-    shoulder_y = np.nanmean(raw[[POSE_LEFT_SHOULDER, POSE_RIGHT_SHOULDER], 1])
-    width = abs(raw[POSE_LEFT_SHOULDER, 0] - raw[POSE_RIGHT_SHOULDER, 0])
-    if not np.isfinite(shoulder_y) or not np.isfinite(width) or width <= 0:
+    shoulders = raw[[POSE_LEFT_SHOULDER, POSE_RIGHT_SHOULDER]]
+    if not np.isfinite(shoulders[:, :2]).all():  # nobody in view, or the pose model lost the body
+        return not np.isnan(raw[LEFT_HAND_START:]).all()
+    shoulder_y = shoulders[:, 1].mean()
+    width = abs(shoulders[0, 0] - shoulders[1, 0])
+    if width <= 0:
         return not np.isnan(raw[LEFT_HAND_START:]).all()
     line = shoulder_y + REST_LINE_SHOULDER_WIDTHS * width
     wrists = (raw[LEFT_HAND_START, 1], raw[RIGHT_HAND_START, 1], raw[POSE_LEFT_WRIST, 1], raw[POSE_RIGHT_WRIST, 1])

@@ -1,6 +1,7 @@
 "use client";
 
-import { Check, Hand, LoaderCircle, MessageSquareText, Power, RotateCcw, Square, VideoOff, WifiOff, X } from "lucide-react";
+import { Check, Hand, LoaderCircle, MessageSquareText, RotateCcw, Square, VideoOff, WifiOff, X } from "lucide-react";
+import { Burst } from "@/components/motion/effects";
 import { AnimatePresence, motion } from "motion/react";
 import { useEffect, useState, type ReactNode, type RefObject } from "react";
 import { IconButton } from "@/components/ui/icon-button";
@@ -31,15 +32,12 @@ export function DeafPanel({
   phrasesOpen,
   setPhrasesOpen,
   onEnd,
-  onEndRequest,
 }: {
   model: ConversationModel;
   videoRef: RefObject<HTMLVideoElement | null>;
   phrasesOpen: boolean;
   setPhrasesOpen(open: boolean): void;
   onEnd(): void;
-  /** Opens the end-of-conversation confirmation in the top bar. */
-  onEndRequest(): void;
 }) {
   const t = useT();
   const { deaf, reply, phrases, actions } = model;
@@ -62,9 +60,21 @@ export function DeafPanel({
 
       {recording && <RecordingTimer startedAt={phase.startedAt} />}
 
+      <AnimatePresence>
+        {!blocked && !sheetOpen && !recording && (quality || phase.kind === "nothing" || phase.kind === "worker_error") && (
+          <ToastDrop key={quality ? `q-${quality.reason}` : phase.kind}>
+            <GlassPill
+              icon={quality ? <Hand className="size-5" /> : <RotateCcw className="size-5" />}
+              label={quality ? t.signing.quality[quality.reason] : phase.kind === "nothing" ? t.signing.nothingRecognized : phase.kind === "worker_error" ? t.signing.workerError[phase.code] : ""}
+              detail={quality?.reason === "low_fps" && quality.fps !== undefined ? t.camera.tooSlowDetail(quality.fps, CAMERA.minFps) : undefined}
+            />
+          </ToastDrop>
+        )}
+      </AnimatePresence>
+
       {BUSY.has(phase.kind) && (
         <div className="absolute inset-0 grid place-items-center">
-          <GlassPill icon={<LoaderCircle className="size-6 animate-spin motion-reduce:animate-none" />} label={statusLabel(phase, t)} />
+          <GlassPill icon={<LoaderCircle className="size-6 animate-spin motion-reduce:animate-none" />} label={statusLabel(phase, t)} shimmer />
         </div>
       )}
 
@@ -74,12 +84,8 @@ export function DeafPanel({
 
       {!blocked && !sheetOpen && (
         <div className="absolute inset-x-0 bottom-0 flex flex-col items-center gap-5 px-5 pb-[max(1.5rem,env(safe-area-inset-bottom))]">
-          {quality && <GlassPill icon={<Hand className="size-5" />} label={t.signing.quality[quality.reason]} detail={quality.reason === "low_fps" && quality.fps !== undefined ? t.camera.tooSlowDetail(quality.fps, CAMERA.minFps) : undefined} />}
           {recording && <PartialChips signs={[...phase.segments.flatMap((s) => s.signs), ...(phase.partial?.signs ?? [])]} />}
           {phase.kind === "ready" && <GlassPill icon={<Hand className="size-5 text-[#ff8a7a]" />} label={t.signing.ready} />}
-          {(phase.kind === "nothing" || phase.kind === "worker_error") && (
-            <GlassPill icon={<RotateCcw className="size-5" />} label={phase.kind === "nothing" ? t.signing.nothingRecognized : t.signing.workerError[phase.code]} />
-          )}
 
           <div className="grid w-full grid-cols-[1fr_auto_1fr] items-end">
             <div className="justify-self-start">
@@ -92,9 +98,7 @@ export function DeafPanel({
               label={recording ? t.signing.stop : t.signing.record}
               onClick={recording ? actions.recordStop : actions.recordStart}
             />
-            <div className="justify-self-end">
-              {!recording && <IconButton tone="glass" onDark icon={<Power className="size-7" />} label={t.conversation.end} onClick={onEndRequest} />}
-            </div>
+            <span />
           </div>
         </div>
       )}
@@ -103,6 +107,7 @@ export function DeafPanel({
         {sheetOpen && (
           <Sheet
             key="sheet"
+            tall={reviewing}
             // The review cannot be swiped away: that would silently discard the signs. It has its own answers.
             onDismiss={phrasesOpen ? () => setPhrasesOpen(false) : showingReply ? actions.dismissReply : undefined}
           >
@@ -161,6 +166,13 @@ function Shutter({
   return (
     <button type="button" onClick={onClick} disabled={disabled} className="group flex flex-col items-center gap-2 disabled:opacity-40">
       <span aria-hidden className="relative grid size-[92px] place-items-center rounded-full ring-[5px] ring-white transition-transform duration-150 ease-out group-active:scale-95">
+        {!recording && !disabled && (
+          // Pulse rings: the one action on this screen calls the eye, without a word.
+          <>
+            <span className="pulse-ring absolute inset-0 rounded-full ring-2 ring-white/70" />
+            <span className="pulse-ring absolute inset-0 rounded-full ring-2 ring-white/70 [animation-delay:1.1s]" />
+          </>
+        )}
         {recording && (
           <svg viewBox="0 0 100 100" className="absolute -inset-[5px] size-[calc(100%+10px)] -rotate-90">
             <circle cx="50" cy="50" r="48" fill="none" stroke="var(--color-signal)" strokeWidth="4" strokeLinecap="round" pathLength={1} strokeDasharray={`${progress} 1`} />
@@ -209,14 +221,29 @@ function RecordingTimer({ startedAt }: { startedAt: number }) {
   );
 }
 
-function GlassPill({ icon, label, detail }: { icon: ReactNode; label: string; detail?: string }) {
+/** Toast Drop: a short notice falls in from the top of the camera, clear of the shutter. */
+function ToastDrop({ children }: { children: ReactNode }) {
+  return (
+    <motion.div
+      initial={{ opacity: 0, y: -24 }}
+      animate={{ opacity: 1, y: 0 }}
+      exit={{ opacity: 0, y: -16 }}
+      transition={{ type: "spring", stiffness: 420, damping: 30 }}
+      className="absolute inset-x-5 top-24 z-10 flex justify-center"
+    >
+      {children}
+    </motion.div>
+  );
+}
+
+function GlassPill({ icon, label, detail, shimmer = false }: { icon: ReactNode; label: string; detail?: string; shimmer?: boolean }) {
   return (
     <div role="status" className="flex max-w-full items-center gap-3 rounded-2xl bg-black/45 px-4 py-2.5 text-base font-semibold text-white ring-1 ring-white/20 backdrop-blur-md">
       <span aria-hidden className="shrink-0">
         {icon}
       </span>
       <span className="min-w-0">
-        {label}
+        <span className={cn(shimmer && "text-shimmer")}>{label}</span>
         {detail && <span className="block text-sm font-medium text-white/80">{detail}</span>}
       </span>
     </div>
@@ -238,7 +265,8 @@ function SentBurst({ text }: { text: string }) {
         transition={{ type: "spring", stiffness: 420, damping: 22 }}
         className="flex max-w-[80%] flex-col items-center gap-4 text-center"
       >
-        <span aria-hidden className="grid size-24 place-items-center rounded-full bg-signal text-on-signal shadow-[0_16px_40px_-14px_rgb(215_53_31/0.9)]">
+        <span aria-hidden className="relative grid size-24 place-items-center rounded-full bg-signal text-on-signal shadow-[0_16px_40px_-14px_rgb(215_53_31/0.9)]">
+          <Burst />
           <Check className="size-14" strokeWidth={3} />
         </span>
         <p className="text-xl font-semibold [text-shadow:0_1px_10px_rgb(0_0_0/0.7)]">{text}</p>
@@ -248,7 +276,7 @@ function SentBurst({ text }: { text: string }) {
 }
 
 /** A bottom sheet over the dimmed camera, the way iOS presents a task without leaving the screen. */
-function Sheet({ children, onDismiss }: { children: ReactNode; onDismiss?: () => void }) {
+function Sheet({ children, onDismiss, tall = false }: { children: ReactNode; onDismiss?: () => void; tall?: boolean }) {
   return (
     <>
       <motion.span aria-hidden initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={onDismiss} className="absolute inset-0 bg-black/45" />
@@ -264,7 +292,7 @@ function Sheet({ children, onDismiss }: { children: ReactNode; onDismiss?: () =>
         onDragEnd={(_, info) => {
           if (onDismiss && (info.offset.y > 120 || info.velocity.y > 500)) onDismiss();
         }}
-        className="absolute inset-x-0 bottom-0 flex max-h-[84%] flex-col rounded-t-[28px] bg-paper text-ink shadow-dock"
+        className={cn("absolute inset-x-0 bottom-0 flex max-h-[84%] flex-col rounded-t-[28px] bg-paper text-ink shadow-dock", tall && "min-h-[56%]")}
       >
         {onDismiss ? <span aria-hidden className="mx-auto mt-2.5 h-1.5 w-11 shrink-0 rounded-full bg-paper-line" /> : <span aria-hidden className="h-3 shrink-0" />}
         <div tabIndex={0} className="min-h-0 overflow-y-auto px-5 pt-4 pb-[max(1.25rem,env(safe-area-inset-bottom))]">
@@ -326,7 +354,7 @@ function Review({ phase, model }: { phase: Extract<DeafPhase, { kind: "review" |
   // While a sign's alternatives are open, the person is choosing, not sending: the actions step aside.
   const [choosing, setChoosing] = useState(false);
   return (
-    <section aria-label={t.signing.reviewTitle} className="flex flex-col gap-5">
+    <section aria-label={t.signing.reviewTitle} className="flex min-h-full flex-col gap-5">
       <ChipBar
         recognition={phase.recognition}
         picks={phase.picks}
@@ -334,8 +362,12 @@ function Review({ phase, model }: { phase: Extract<DeafPhase, { kind: "review" |
         onPick={(index, glossId) => model.dispatch({ type: "pick", index, glossId })}
         onOpenChange={setChoosing}
       />
-      {phase.kind === "review" && phase.sendFailed && <Notice kind="alert">{t.errors.NETWORK}</Notice>}
-      <div hidden={choosing} className="flex items-start justify-center gap-12 pt-1">
+      {phase.kind === "review" && phase.sendFailed && (
+        <Notice kind="alert" className="shake">
+          {t.errors.NETWORK}
+        </Notice>
+      )}
+      <div hidden={choosing} className="mt-auto flex items-start justify-center gap-12 pt-1">
         <IconButton icon={<RotateCcw className="size-9" strokeWidth={2.5} />} label={t.signing.redo} onClick={model.actions.redo} size="lg" disabled={sending} />
         <IconButton
           icon={sending ? <LoaderCircle className="size-10 animate-spin motion-reduce:animate-none" /> : <Check className="size-11" strokeWidth={3} />}

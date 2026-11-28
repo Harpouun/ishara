@@ -82,7 +82,6 @@ function ActiveConversation({ conversation }: { conversation: Conversation }) {
           phrasesOpen={phrasesOpen}
           setPhrasesOpen={setPhrasesOpen}
           onEnd={end}
-          onEndRequest={() => setConfirmingEnd(true)}
         />
       </LangScope>
 
@@ -172,8 +171,6 @@ function ControlBar({
         </span>
       )}
       <TurnSwitch hearingTurn={hearingTurn} onTurn={onTurn} label={t.conversation.switchTurn} deafLabel={t.conversation.deafSide} hearingLabel={t.conversation.hearingSide} />
-      {/* On the deaf person's turn, End sits in the camera's bottom bar instead, away from the turn switch. */}
-      {hearingTurn && (
       <button
         type="button"
         onClick={() => setConfirming(true)}
@@ -186,7 +183,6 @@ function ControlBar({
       >
         <Power aria-hidden className="size-5.5" strokeWidth={2.25} />
       </button>
-      )}
     </div>
   );
 }

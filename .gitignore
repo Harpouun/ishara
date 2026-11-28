@@ -30,6 +30,7 @@ __pycache__/
 .ruff_cache/
 .mypy_cache/
 *.egg-info/
+build/
 
 # Node
 node_modules/
@@ -46,4 +47,5 @@ Thumbs.db
 
 # Claude Code personal settings
 .claude/settings.local.json
+.claude/worktrees/
 CLAUDE.local.md

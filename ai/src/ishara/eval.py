@@ -4,8 +4,9 @@ Unseen-signer few-shot (datasets with signer ids):
     python -m ishara.eval --run <run dir> --test minds [--baselines]
     Enrol each sign from clips of 1 or 3 signers, query with clips of the other signers only.
 MoSL (MSL dataset, signers unidentified):
-    python -m ishara.eval --run <run dir> --test msl [--baselines]
-    Leave-one-clip-out over glosses with 2+ clips. NOT guaranteed held-out signer (known-issues #4).
+    python -m ishara.eval --run <run dir> --test msl [--baselines] [--vocab configs/vocab-v1.json]
+    Leave-one-clip-out on the MSL test half (ishara.data.splits), plus the exact demo vocabulary with its confusions.
+    NOT guaranteed held-out signer (known-issues #4).
 --baselines adds the same episodes scored by an untrained encoder and by DTW nearest neighbour (ADR-011).
 """
 
@@ -21,8 +22,8 @@ import torch
 import torch.nn.functional as F
 
 from ishara import config as C
-from ishara.data.msl import norm_gloss
 from ishara.data.packed import Clip, load_packed
+from ishara.data.splits import demo_glosses, split_msl
 from ishara.features import FEATURE_DIM, features, resample
 from ishara.models.dtw import DTW_FRAMES, dtw_scores
 from ishara.models.encoder import Encoder
@@ -107,17 +108,46 @@ def run(episodes: Iterator[Episode], scorer: Scorer, limit: int | None = None, m
     }
 
 
+def demo_vocabulary(model: Encoder, msl, demo: list[str], device: str) -> dict:
+    """Exhaustive leave-one-clip-out on the exact vocabulary: each clip of a sign with 2+ clips is a query against
+    prototypes built from every other vocabulary clip. One-clip signs only act as distractors."""
+    clips = [c for c in msl.test + msl.calib if c.label in demo] + [
+        c for c in msl.train if c.label.removeprefix("msl::") in demo
+    ]
+    labels = [c.label.removeprefix("msl::") for c in clips]
+    z = embed(model, clips, device)
+    right = right3 = 0
+    confusions: dict[str, int] = defaultdict(int)
+    queries = [i for i, g in enumerate(labels) if labels.count(g) >= 2]
+    for i in queries:
+        protos = [F.normalize(z[[j for j, h in enumerate(labels) if h == g and j != i]].mean(0), dim=-1) for g in demo]
+        top = (z[i] @ torch.stack(protos).T).topk(C.TOP_K_ALTERNATIVES).indices.tolist()
+        right += demo[top[0]] == labels[i]
+        right3 += labels[i] in [demo[k] for k in top]
+        if demo[top[0]] != labels[i]:
+            confusions[f"{labels[i]} -> {demo[top[0]]}"] += 1
+    return {
+        "signs": len(demo),
+        "queries": len(queries),
+        "top1": round(right / len(queries), 3),
+        "top3": round(right3 / len(queries), 3),
+        "confusions": dict(sorted(confusions.items(), key=lambda kv: -kv[1])),
+    }
+
+
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--run", type=Path, required=True)
     ap.add_argument("--test", required=True)
     ap.add_argument("--seed", type=int, default=C.SEED)
     ap.add_argument("--baselines", action="store_true")
+    ap.add_argument("--vocab", type=Path, default=Path(__file__).resolve().parents[2] / "configs" / "vocab-v1.json")
     a = ap.parse_args()
     device = "cuda" if torch.cuda.is_available() else "cpu"
     model = Encoder(FEATURE_DIM).to(device)
     model.load_state_dict(torch.load(a.run / "encoder.pt", map_location=device))
-    clips = load_packed(a.test)
+    msl = split_msl(demo_glosses(a.vocab)) if a.test == "msl" else None
+    clips = msl.test if msl else load_packed(a.test)
     scorers = {"encoder": prototype_scorer(embed(model, clips, device))}
     if a.baselines:
         torch.manual_seed(a.seed)
@@ -125,8 +155,11 @@ def main() -> None:
         scorers["dtw"] = dtw_scorer(clips, device)
 
     if a.test == "msl":
-        labels = [norm_gloss(c.label.split("::", 1)[1]) for c in clips]
-        split = "leave-one-clip-out over MSL glosses with 2+ clips; signers unidentified (not guaranteed held-out)"
+        labels = [c.label for c in clips]
+        split = (
+            f"leave-one-clip-out on the MSL test half ({len(set(labels))} glosses, {len(clips)} clips, "
+            f"{msl.duplicates_dropped} duplicates dropped); signers unidentified (not guaranteed held-out signer)"
+        )
         ways = {f"{w}_signs": w for w in WAYS} | {"all_signs": len(labels)}
         settings = {k: partial(leave_one_clip_out_episodes, labels, w) for k, w in ways.items()}
     else:
@@ -147,6 +180,9 @@ def main() -> None:
             else:
                 results[key][name] = run(make(rng=np.random.default_rng(a.seed)), scorer)
         print(key, json.dumps(results[key]), flush=True)
+    if msl:
+        results["demo_vocabulary"] = demo_vocabulary(model, msl, demo_glosses(a.vocab), device)
+        print("demo_vocabulary", json.dumps(results["demo_vocabulary"], ensure_ascii=False), flush=True)
     report = {"run": a.run.name, "test": a.test, "split": split, "seed": a.seed, "results": results}
     (a.run / f"eval-{a.test}.json").write_text(json.dumps(report, ensure_ascii=False, indent=1), encoding="utf-8")
 

@@ -5,6 +5,8 @@ python -m ishara.export --run <run dir> --vocab configs/vocab-v1.json --version 
     --landmarker <holistic_landmarker.task>
 python -m ishara.export --check --run <run dir> --vocab configs/vocab-v1.json --out <dir>/<version>
     re-runs ONNX vs PyTorch parity on the test input of an existing export.
+--references <name> (repeatable) adds enrolled clips from ishara.data.references to each sign's MSL clips; a vocabulary
+entry without "msl_gloss" relies on them alone.
 """
 
 import argparse
@@ -20,11 +22,11 @@ import torch
 
 from ishara import config as C
 from ishara.data.msl import norm_gloss
-from ishara.data.packed import load_packed
-from ishara.data.splits import split_msl
+from ishara.data.packed import Clip, load_packed
+from ishara.data.splits import SPLIT_VOCAB, demo_glosses, split_msl
 from ishara.features import FACE_POINTS, FEATURE_DIM, POSE_POINTS, __feature_version__, model_input
 from ishara.models.encoder import Encoder, PrototypeRecogniser
-from ishara.recognise import FIRST_SIGN_INDEX, LANDMARKER_FILE, softmax
+from ishara.recognise import FIRST_SIGN_INDEX, LANDMARKER_FILE, hand_frame_share, softmax
 from ishara.train import embed
 
 PARITY_TOLERANCE = 1e-4
@@ -37,26 +39,77 @@ CREDITS = [
 ]
 
 
-def build(run: Path, vocab_cfg: list[dict]) -> tuple[PrototypeRecogniser, list[int], list, list[str]]:
-    encoder = Encoder(FEATURE_DIM).eval()
-    encoder.load_state_dict(torch.load(run / "encoder.pt", map_location="cpu"))
+def reference_clips(vocab_cfg: list[dict], references: list[str]) -> list[tuple[list[Clip], list[Clip]]]:
+    """(MSL clips, enrolled clips) per vocabulary sign, in vocabulary order."""
     msl = load_packed("msl")
     glosses = [norm_gloss(c.label.split("::", 1)[1]) for c in msl]
+    enrolled = [c for name in references for c in load_packed(name)]
+    out = []
+    for v in vocab_cfg:
+        own = [c for c, g in zip(msl, glosses, strict=True) if v.get("msl_gloss") and g == v["msl_gloss"]]
+        rec = [c for c in enrolled if c.label.split("::", 1)[1] == v["gloss_id"]]
+        if not own and not rec:
+            raise SystemExit(f"no reference clip for {v['gloss_id']} (no MSL clip and no enrolled recording)")
+        out.append((own, rec))
+    return out
+
+
+def build(run: Path, per_sign: list[tuple[list[Clip], list[Clip]]]) -> tuple[PrototypeRecogniser, list[int]]:
+    encoder = Encoder(FEATURE_DIM).eval()
+    encoder.load_state_dict(torch.load(run / "encoder.pt", map_location="cpu"))
     refs, owner = [], []
-    for k, v in enumerate(vocab_cfg):
-        ids = [i for i, g in enumerate(glosses) if g == v["msl_gloss"]]
-        if not ids:
-            raise SystemExit(f"no MSL clip for {v['msl_gloss']} ({v['gloss_id']})")
-        refs.append(embed(encoder, [msl[i] for i in ids], "cpu"))
-        owner += [k] * len(ids)
-    model = PrototypeRecogniser(encoder, torch.cat(refs), torch.tensor(owner), len(vocab_cfg)).eval()
-    return model, owner, msl, glosses
+    for k, (own, rec) in enumerate(per_sign):
+        refs.append(embed(encoder, own + rec, "cpu"))
+        owner += [k] * (len(own) + len(rec))
+    model = PrototypeRecogniser(encoder, torch.cat(refs), torch.tensor(owner), len(per_sign)).eval()
+    return model, owner
 
 
-def test_input(msl, glosses: list[str], gloss: str) -> tuple[torch.Tensor, torch.Tensor]:
-    clip = next(c for c, g in zip(msl, glosses, strict=True) if g == gloss)
-    x, m = model_input(clip.raw)
+def test_input(per_sign: list[tuple[list[Clip], list[Clip]]]) -> tuple[torch.Tensor, torch.Tensor]:
+    own, rec = per_sign[0]
+    x, m = model_input((own + rec)[0].raw)
     return torch.from_numpy(x[None]), torch.from_numpy(m[None])
+
+
+def enrolled_check(encoder: Encoder, per_sign: list[tuple[list[Clip], list[Clip]]], floor: float) -> dict | None:
+    """Each enrolled repetition against prototypes built from every other reference clip, with the live rejection
+    rules. Same signer as the references, so this checks the recordings, it is not a held-out accuracy."""
+    rows = [(k, c) for k, (_, rec) in enumerate(per_sign) for c in rec]
+    if not rows:
+        return None
+    clips = [c for own, rec in per_sign for c in own + rec]
+    owner = np.array([k for k, (own, rec) in enumerate(per_sign) for _ in own + rec])
+    z = embed(encoder, clips, "cpu").numpy()
+    index = {id(c): i for i, c in enumerate(clips)}
+    right = rejected = 0
+    per_gloss: dict[int, list[int]] = {}
+    for k, clip in rows:
+        i = index[id(clip)]
+        keep = np.arange(len(clips)) != i
+        protos = np.stack(
+            [
+                z[keep & (owner == j)].mean(0) if (keep & (owner == j)).any() else np.zeros(z.shape[1])
+                for j in range(len(per_sign))
+            ]
+        )
+        protos /= np.maximum(np.linalg.norm(protos, axis=1, keepdims=True), 1e-9)
+        scores = protos @ z[i]
+        if hand_frame_share(clip.raw) < C.MIN_HAND_FRAME_SHARE or scores.max() < floor:
+            rejected += 1
+            outcome = 1
+        elif int(scores.argmax()) == k:
+            right += 1
+            outcome = 0
+        else:
+            outcome = 2
+        per_gloss.setdefault(k, [0, 0, 0])[outcome] += 1
+    return {
+        "note": "enrolled signer's own repetitions, leave-one-clip-out: checks the recordings, not held-out accuracy",
+        "repetitions": len(rows),
+        "right": round(right / len(rows), 3),
+        "rejected": round(rejected / len(rows), 3),
+        "per_sign_right_rejected_wrong": {k: v for k, v in sorted(per_gloss.items())},
+    }
 
 
 def parity(model: PrototypeRecogniser, onnx_path: Path, x: torch.Tensor, m: torch.Tensor) -> float:
@@ -156,10 +209,12 @@ def main() -> None:
     ap.add_argument("--version")
     ap.add_argument("--landmarker", type=Path, help="MediaPipe holistic_landmarker.task shipped with the model")
     ap.add_argument("--check", action="store_true")
+    ap.add_argument("--references", action="append", default=[], help="packed enrolled clips (ishara.data.references)")
     a = ap.parse_args()
     vocab_cfg = json.loads(a.vocab.read_text(encoding="utf-8"))
-    model, owner, msl, glosses = build(a.run, vocab_cfg)
-    x, m = test_input(msl, glosses, vocab_cfg[0]["msl_gloss"])
+    per_sign = reference_clips(vocab_cfg, a.references)
+    model, owner = build(a.run, per_sign)
+    x, m = test_input(per_sign)
 
     if a.check:
         manifest = json.loads((a.out / "manifest.json").read_text(encoding="utf-8"))
@@ -187,8 +242,16 @@ def main() -> None:
     print(f"parity max abs diff {diff:.2e}")
     if diff > PARITY_TOLERANCE:
         raise SystemExit("ONNX parity check failed")
-    threshold, stats = calibrate(model.encoder, [v["msl_gloss"] for v in vocab_cfg], len(vocab_cfg))
-    floor, rejection = score_floor(model.encoder, [v["msl_gloss"] for v in vocab_cfg], len(vocab_cfg))
+    # The MSL split is fixed by SPLIT_VOCAB (ADR-013), whatever vocabulary is exported.
+    split_demo = demo_glosses(SPLIT_VOCAB)
+    threshold, stats = calibrate(model.encoder, split_demo, len(vocab_cfg))
+    floor, rejection = score_floor(model.encoder, split_demo, len(vocab_cfg))
+    check = enrolled_check(model.encoder, per_sign, floor)
+    if check:
+        names = [v["gloss_id"] for v in vocab_cfg]
+        check["per_sign_right_rejected_wrong"] = {
+            names[k]: v for k, v in check["per_sign_right_rejected_wrong"].items()
+        }
     vocab = [{"index": 0, "gloss_id": "blank", "gloss": "<blank>"}, {"index": 1, "gloss_id": "fs", "gloss": "<fs>"}]
     vocab += [
         {"index": FIRST_SIGN_INDEX + k, "gloss_id": v["gloss_id"], "gloss": v["gloss"]} for k, v in enumerate(vocab_cfg)
@@ -206,7 +269,11 @@ def main() -> None:
         "confidence": {"softmax_temperature": C.SCORE_TEMPERATURE, "calibration": stats},
         "score_floor": floor,
         "rejection": rejection,
-        "reference_clips_per_sign": {v["gloss_id"]: owner.count(k) for k, v in enumerate(vocab_cfg)},
+        "reference_clips_per_sign": {
+            v["gloss_id"]: {"msl": len(own), "enrolled": len(rec)}
+            for v, (own, rec) in zip(vocab_cfg, per_sign, strict=True)
+        },
+        "enrolled_references": {"datasets": a.references, "check": check},
         "features": {"pose_points": list(POSE_POINTS), "face_points": list(FACE_POINTS)},
         "held_out_metrics": evals,
         "encoder_run": {"name": a.run.name, "datasets": run_cfg.get("datasets"), "git_sha": run_cfg.get("git_sha")},
@@ -216,7 +283,7 @@ def main() -> None:
         "created": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
     }
     (out / "manifest.json").write_text(json.dumps(manifest, ensure_ascii=False, indent=1), encoding="utf-8")
-    print(f"exported {out} | threshold {threshold} {stats} | score floor {floor} {rejection}")
+    print(f"exported {out} | threshold {threshold} {stats} | score floor {floor} {rejection} | enrolled {check}")
 
 
 if __name__ == "__main__":

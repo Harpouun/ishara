@@ -104,12 +104,14 @@ frame (RGB, 30fps)
        (centred on the shoulder midpoint, scaled by shoulder width, hands also wrist-centred,
         missing hand = zeros + flag, positions + velocities; long signs resampled to 64 frames)
   -> recogniser-<version>.onnx: encoder -> 256-d embedding -> cosine to each sign's MSL reference clips
-  -> ishara.recognise: softmax (T=0.1) -> confidence, top-3 alternatives, uncertain below the manifest threshold
+  -> ishara.recognise: rejected as removed no_sign when a hand is seen in under 10% of the sign's frames or the
+       best cosine is below the manifest's score_floor (the softmax only compares the 12 signs, so it cannot say
+       "none of them"); otherwise softmax (T=0.1) -> confidence, top-3 alternatives, uncertain below the threshold
   -> recognition.partial after each sign, recognition.final after the message (contract recognition JSON)
 ```
 
 - Training data and the server pass through the same `ishara.features` code. The MSL dataset's own .npy keypoints are not used directly: they lack face points and come from a different extractor. Features are re-extracted from the source videos.
-- Models export to ONNX with fixed input shapes, plus `vocab.json` (API shape: 0 blank, 1 false start, signs from 2) and `manifest.json` (model type, input shape, feature version, confidence threshold, held-out metrics, credits). `ishara.recognise.Recogniser` refuses a model whose feature version or feature size differs from the installed `ishara` package. See ADR-011.
+- Models export to ONNX with fixed input shapes, plus `vocab.json` (API shape: 0 blank, 1 false start, signs from 2) and `manifest.json` (model type, input shape, feature version, confidence threshold, score floor, held-out metrics, credits). `ishara.recognise.Recogniser` refuses a model whose feature version or feature size differs from the installed `ishara` package. See ADR-011.
 
 ### Worker as built (`worker/`)
 
@@ -219,6 +221,7 @@ Full requirements in `security.md`.
 ---
 
 ## Change Log
+- 2026-11-28 19:30 UTC | Recogniser rejects movements that match no vocabulary sign (no hands, or best cosine below score_floor) as removed no_sign | Fatih (fix/ai-open-set-rejection, after Haroun's end-to-end findings)
 - 2026-11-28 16:55 UTC | Worker image installs EGL and GLES (MediaPipe's tasks library needs them on CPU) and the build fails if MediaPipe's native library cannot load | Haroun (fix/wk-mediapipe-libs)
 - 2026-11-28 16:17 UTC | Deployment: worker runs as Container App `ishara-worker-<stage>` on CPU (no ingress), built and rolled by the deploy workflow, configured by configure.sh | Haroun (feat/infra-configure)
 - 2026-11-28 16:12 UTC | Worker adapted to the timed segmenter and upright frames: capture-time clock, frame rotation passed to ishara, worker no longer subsamples frames | Haroun (feat/wk-plumbing)

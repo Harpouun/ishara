@@ -46,6 +46,7 @@ def model_dir(tmp_path_factory):
         "model_version": VERSION,
         "feature_version": __feature_version__,
         "confidence_threshold": 0.5,
+        "score_floor": -1.0,  # cosine never falls below it: rejection by score is tested on a copy
         "inputs": {"features": [1, WINDOW_FRAMES, FEATURE_DIM], "mask": [1, WINDOW_FRAMES]},
     }
     (d / "manifest.json").write_text(json.dumps(manifest), encoding="utf-8")
@@ -82,12 +83,58 @@ def test_recognition_matches_contract(model_dir):
     assert first["uncertain"] == (first["confidence"] < 0.5)
 
 
-def test_refuses_model_built_for_other_features(model_dir, tmp_path):
+def copy_with_manifest(model_dir, tmp_path, **changes) -> Path:
     d, _ = model_dir
     for f in d.iterdir():
         (tmp_path / f.name).write_bytes(f.read_bytes())
     manifest = json.loads((tmp_path / "manifest.json").read_text())
-    manifest["feature_version"] = "0"
+    for key, value in changes.items():
+        if value is None:
+            del manifest[key]
+        else:
+            manifest[key] = value
     (tmp_path / "manifest.json").write_text(json.dumps(manifest))
+    return tmp_path
+
+
+def validate(recognition: dict) -> None:
+    spec = json.loads(CONTRACT.read_text(encoding="utf-8"))
+    schema = {"$ref": "#/components/schemas/Recognition", "components": spec["components"]}
+    jsonschema.Draft202012Validator(schema).validate(recognition)
+
+
+def test_refuses_model_built_for_other_features(model_dir, tmp_path):
     with pytest.raises(ModelError):
-        Recogniser(tmp_path)
+        Recogniser(copy_with_manifest(model_dir, tmp_path, feature_version="0"))
+
+
+def test_refuses_manifest_without_score_floor(model_dir, tmp_path):
+    with pytest.raises(ModelError):
+        Recogniser(copy_with_manifest(model_dir, tmp_path, score_floor=None))
+
+
+def test_movement_without_hands_is_removed_not_guessed(model_dir):
+    d, _ = model_dir
+    rec = Recogniser(d)
+    rng = np.random.default_rng(2)
+    no_hands = Sign(np.stack([frame(False, rng) for _ in range(20)]), 1.0, 1.7)
+    signs = [rec.recognise_sign(sign(rng, 0.3), 0, 0.2), rec.recognise_sign(no_hands, 1, 0.2)]
+    signs.append(rec.recognise_sign(sign(rng, 2.0), 2, 0.2))
+    recognition = rec.build_recognition("seg_0001", MessageEnded(t=3.4, start_s=0.2, removed=[(2.9, 3.0)]), signs)
+    validate(recognition)
+    assert [s["index"] for s in recognition["signs"]] == [0, 1]
+    assert recognition["removed"] == [
+        {"start_s": 0.8, "end_s": 1.5, "reason": "no_sign"},
+        {"start_s": 2.7, "end_s": 2.8, "reason": "no_sign"},
+    ]
+
+
+def test_sign_below_score_floor_is_removed(model_dir, tmp_path):
+    rec = Recogniser(copy_with_manifest(model_dir, tmp_path, score_floor=1.01))
+    rng = np.random.default_rng(3)
+    recognition = rec.build_recognition(
+        "seg_0001", MessageEnded(t=2.0, start_s=0.2), [rec.recognise_sign(sign(rng, 0.5), 0, 0.2)]
+    )
+    validate(recognition)
+    assert recognition["signs"] == []
+    assert [r["reason"] for r in recognition["removed"]] == ["no_sign"]

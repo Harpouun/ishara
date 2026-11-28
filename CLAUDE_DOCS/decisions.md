@@ -106,7 +106,17 @@
 
 ---
 
+### ADR-015: Reject movements that match no vocabulary sign
+- **Date:** 2026-11-28
+- **Decision:** `ishara.recognise` returns a removed `no_sign` span instead of a sign when a hand is seen in under 10% of the sign's frames or its best cosine score is below the manifest's `score_floor`. The export calibrates the floor to keep 80% of right answers on the MSL calibration half.
+- **Why:** End-to-end tests showed words the person never signed: with 12 prototypes and a softmax over them, any movement (or none) becomes one of the 12, often above the confidence threshold. A floor on the raw cosine is the only signal that says "none of them". Test half: 94% of right answers kept, 65% of wrong and out-of-vocabulary answers rejected. A gap the deaf person can fill is safer than a word they did not sign (principle 1). The contract already had `removed.reason = no_sign`, so nothing downstream changes.
+- **Alternatives:** a learned "no sign" class (needs negative training data we do not have; the lab's sliding-window "no sign" prototypes failed, ADR-011); raising the softmax threshold (still relative, cannot reject when every score is low).
+- **Status:** Accepted
+
+---
+
 ## Change Log
+- 2026-11-28 19:30 UTC | ADR-015 rejection of non-vocabulary movements | Fatih (fix/ai-open-set-rejection, after Haroun's end-to-end findings)
 - 2026-11-28 16:17 UTC | ADR-014: worker apps `ishara-worker-dev|prod` on CPU; pull scope map covers `ishara-worker` | Haroun (feat/infra-configure)
 - 2026-11-28 15:10 UTC | ADR-014: images pulled with a pull-only ACR token (Express environment) | Haroun (fix/ci-registry-token)
 - 2026-11-28 14:45 UTC | ADR-013 clean split and early stopping; ADR-011 numbers updated to the clean test half | Fatih (feat/ai-recogniser)

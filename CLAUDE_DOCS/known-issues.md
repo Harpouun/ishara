@@ -30,6 +30,8 @@
 | 17 | Medium | **Pre-training data licences unconfirmed** (KSL, MINDS-Libras, LIBRAS-UFOP, INCLUDE-50 via Hugging Face) | `ai/` | Fine for the demo; confirm before public release; credits in the model manifest |
 | 18 | High | **Worker not yet run against LiveKit with a real model.** `worker/` is implemented and unit-tested on synthetic keypoints and a tiny ONNX model; no end-to-end run with the dev LiveKit project, the exported model and a phone camera yet, so CPU fps and end-of-signing to `recognition.final` latency are unmeasured | `worker/` | Run `python -m worker dev`, sign 3 known signs, record the latency (worker/CLAUDE.md, "Verify") |
 | 20 | Medium | **Rejection trades a few right answers for far fewer invented ones.** Since `isolated-a-0.3` a movement matching no vocabulary sign is removed as `no_sign` instead of guessed. MSL test half, 12-sign rounds (`isolated-a-0.4`): 88% of right answers kept, 83% of wrong answers and 85% of signs outside the vocabulary rejected; inputs with no hands always rejected (`ai/reports/eval-2026-11-28.md` section 2) | `ai/` | The deaf person re-signs or uses the phrase grid. `SCORE_FLOOR_KEEP` in `ai/src/ishara/config.py` moves the balance; re-export to apply |
+| 21 | Medium | **Enrolled signs depend on the enrolled signer.** Signs added from recordings (`ishara.data.references`, ADR-017) are recognised best for the person who recorded them; for anyone else they rest on one person's clips. Words MSL lacks (pain, fever, numbers, yes, no) are signed as the enrolled signer signs them | `ai/` | Say so in the demo and pitch; report enrolled-signer checks separately from MSL test-half numbers; enrol more signers, ideally deaf MoSL signers, before real use |
+| 22 | High | **vocab-v2 mixes two sign languages.** Pain, headache, fever, sick, two and three are Arabic Sign Language signs from KArSL (Saudi signers), not MoSL; a Moroccan deaf person may sign them differently and their playback clips are skeletons | `ai/` | Demo signer copies the shown signs; say so in the pitch. Replace with MoSL signs from Ben Zaid et al. (requested) or recorded with deaf MoSL signers |
 
 ---
 
@@ -64,6 +66,8 @@
 ---
 
 ## Change Log
+- 2026-11-28 23:30 UTC | Added #22 vocab-v2 mixes MoSL and KArSL signs | Fatih (feat/ai-enrolled-references)
+- 2026-11-28 22:30 UTC | Added #21 enrolled signs depend on the enrolled signer | Fatih (feat/ai-enrolled-references)
 - 2026-11-28 21:00 UTC | Removed #19 portrait framing (fixed by feature version 2, ADR-016); #1 and #20 numbers for isolated-a-0.4 | Fatih (fix/ai-portrait-aspect)
 - 2026-11-28 20:15 UTC | Removed #9: prompts exist (translate_v2, gloss_v1) | Fatih (fix/ai-translate-no-symptoms)
 - 2026-11-28 19:30 UTC | Added #20 rejection trade-off (measured) | Fatih (fix/ai-open-set-rejection, after Haroun's end-to-end findings)

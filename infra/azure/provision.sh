@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# One-time Azure setup for Ishara (ADR-013). Safe to re-run: existing resources are kept.
+# One-time Azure setup for Ishara (ADR-014). Safe to re-run: existing resources are kept.
 # Needs: Azure CLI logged in (az login) on the target subscription. Run from the repo root in
 # bash (Git Bash on Windows):  infra/azure/provision.sh
 # Prints the names GitHub Actions needs; never prints a secret.

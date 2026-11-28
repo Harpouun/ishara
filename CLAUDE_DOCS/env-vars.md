@@ -10,8 +10,10 @@
 
 | Name | Required | Example | Notes |
 |---|---|---|---|
-| `NEXT_PUBLIC_API_URL` | yes | `https://ishara-api-dev.<region>.azurecontainerapps.io/api/v1` | API base. LiveKit URL comes from `POST /sessions`, not from env |
-| `NEXT_PUBLIC_APP_ENV` | no | `dev` | Shows an environment badge outside `prod` |
+| `NEXT_PUBLIC_API_URL` | yes (unless mock) | `https://ishara-api-dev.<region>.azurecontainerapps.io` | API **origin only**: the contract's paths already start with `/api/v1`, so a trailing `/api/v1` here would double it. LiveKit URL comes from `POST /sessions`, not from env. A non-mock build without it shows a configuration error instead of calling anything |
+| `NEXT_PUBLIC_CLIPS_BASE_URL` | yes (for clips) | `https://<account>.blob.core.windows.net/clips` | Public clip library, one `<gloss_id>.mp4` per gloss. Recognised signs are shown to the deaf person as these clips (they may not read). Same container as backend `CLIPS_BASE_URL` |
+| `NEXT_PUBLIC_MOCK` | no | `1` | `1` serves `contracts/examples.json` and simulates the worker (no API or LiveKit), and shows a "demo data" badge. Never set in production |
+| `NEXT_PUBLIC_APP_ENV` | no | `dev` | Environment name, `local` by default |
 
 ## backend/ (API)
 
@@ -39,8 +41,8 @@
 | `ELEVENLABS_MODEL` | no | no | Default `eleven_multilingual_v2` |
 | `AZURE_SPEECH_KEY` | yes | yes | |
 | `AZURE_SPEECH_REGION` | yes | no | e.g. `westeurope` |
-| `CLIPS_BASE_URL` | yes | no | Public Blob container URL for `clips/` |
-| `VOCAB_URL` | yes | no | `vocab.json` matching the deployed model. Fetched once at startup; the API refuses to start without it |
+| `CLIPS_BASE_URL` | yes | no | Public Blob container URL for `clips/`, e.g. `https://<account>.blob.core.windows.net/clips` (printed by `python -m ishara.deploy`) |
+| `VOCAB_URL` | yes | no | `vocab.json` matching the deployed model: `<MODEL_BASE_URL>/<MODEL_VERSION>/vocab.json`. Fetched once at startup; the API refuses to start without it |
 | `LOG_LEVEL` | no | no | `INFO` default |
 | `CONTRACTS_DIR` | no | no | Where mock mode reads `examples.json`. Defaults to the repo's `contracts/`; the Docker image sets `/srv/contracts` |
 
@@ -54,8 +56,8 @@ Provider variables are required only for providers that are not mocked: `livekit
 | `LIVEKIT_API_KEY` | yes | yes | |
 | `LIVEKIT_API_SECRET` | yes | yes | |
 | `LIVEKIT_AGENT_NAME` | yes | no | Must match backend |
-| `MODEL_BASE_URL` | yes | no | Blob container for `models/` |
-| `MODEL_VERSION` | yes | no | e.g. `isolated-a-0.3`; loads `recogniser-<version>.onnx`, `vocab.json`, `manifest.json` |
+| `MODEL_BASE_URL` | yes | no | Public Blob container for `models/`; the worker downloads `<MODEL_BASE_URL>/<MODEL_VERSION>/{recogniser-<version>.onnx, vocab.json, manifest.json, holistic_landmarker.task}` |
+| `MODEL_VERSION` | yes | no | Current: `isolated-a-0.2`. Same value in API and worker; `ishara.recognise.Recogniser` loads the four files above |
 | `DEVICE` | yes | no | `cuda` or `cpu` |
 | `MIN_FPS` | no | no | Default 30 |
 | `LOG_LEVEL` | no | no | |
@@ -66,7 +68,7 @@ Provider variables are required only for providers that are not mocked: `livekit
 |---|---|---|
 | `AI_DATA_DIR` | yes | Datasets and extracted features, outside the repo (e.g. `C:\AI\msl-data`) |
 | `AI_RUNS_DIR` | no | Training outputs, outside the repo |
-| `AZURE_STORAGE_CONNECTION_STRING` | for upload only | Used by export upload script; never in CI |
+| `AZURE_STORAGE_CONNECTION_STRING` | for upload only | Used by `python -m ishara.deploy` (shell env only); never in CI or a file |
 
 ## CI (GitHub Actions secrets)
 
@@ -80,9 +82,13 @@ The front end's `NEXT_PUBLIC_*` values are build arguments set by the `deploy` w
 ---
 
 ## Change Log
-- 2026-11-28 05:30 UTC | CI section: OIDC secrets and deploy variables; Static Web Apps token removed (ADR-013) | Haroun (feat/be-api)
+- 2026-11-28 14:45 UTC | Current MODEL_VERSION isolated-a-0.2 | Fatih (feat/ai-recogniser)
+- 2026-11-28 13:45 UTC | Model folder layout under `MODEL_BASE_URL`, current `MODEL_VERSION`, `VOCAB_URL` and `CLIPS_BASE_URL` values, deploy script for the storage connection string | Fatih (feat/ai-recogniser)
+- 2026-11-28 05:30 UTC | CI section: OIDC secrets and deploy variables; Static Web Apps token removed (ADR-014) | Haroun (feat/be-api)
 - 2026-11-28 04:00 UTC | Required variables listed per provider | Haroun (feat/be-api)
 - 2026-11-28 04:00 UTC | MOCK_PROVIDERS accepts a per-provider list | Haroun (feat/be-api)
+- 2026-11-28 03:30 UTC | frontend: added NEXT_PUBLIC_CLIPS_BASE_URL (recognised signs shown as clips, not words) | Zakaria
 - 2026-11-28 03:05 UTC | Added LLM_TIMEOUT_S and LLM_BUDGET_S | Haroun (feat/be-api)
 - 2026-11-28 02:10 UTC | Backend implemented: added MOCK_PROVIDERS, TRUSTED_PROXY_HOPS, MODEL_VERSION, LLM_EFFORT, CONTRACTS_DIR; documented startup checks | Haroun (feat/be-api)
+- 2026-11-28 02:10 UTC | frontend: NEXT_PUBLIC_API_URL is the API origin only (paths carry /api/v1); added NEXT_PUBLIC_MOCK | Zakaria (front-end scaffold)
 - 2026-11-28 00:30 UTC | Initial variable list from architecture | Fatih

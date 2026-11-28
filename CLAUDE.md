@@ -209,11 +209,15 @@ ruff check . && pytest
 # AI (Python 3.11)
 cd ai
 python -m venv .venv                     # then activate
-pip install -e ".[dev]"
-python -m ishara.data.prepare            # build features from datasets in AI_DATA_DIR (outside git)
-python -m ishara.train --config configs/<name>.yaml
-python -m ishara.eval --heldout <signer-id>   # the only accuracy number we report
-python -m ishara.export --check          # ONNX + vocab.json + parity check
+pip install -e ".[dev,train]"
+python -m ishara.data.hf_landmarks ksl minds ufop include50   # pre-training landmarks into AI_DATA_DIR
+python -m ishara.data.msl --model <holistic_landmarker.task>  # MSL videos -> landmarks (MediaPipe)
+python -m ishara.train --config configs/encoder-adapt.yaml
+python -m ishara.eval --run <run dir> --test minds|msl        # unseen-signer / MSL numbers we report
+python -m ishara.export --run <run dir> --vocab configs/vocab-v1.json --version <v> --out <dir> --landmarker <holistic_landmarker.task>
+python -m ishara.export --check --run <run dir> --vocab configs/vocab-v1.json --out <dir>/<v>  # parity
+python -m ishara.data.clips --vocab configs/vocab-v1.json --out <dir>/clips   # sign clips (ffmpeg)
+python -m ishara.deploy --model-dir <dir>/<v> --clips-dir <dir>/clips         # Blob upload (connection string in env)
 
 # Everything locally
 docker compose up                        # api + worker against LiveKit Cloud

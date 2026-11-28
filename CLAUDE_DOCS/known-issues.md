@@ -19,7 +19,7 @@
 | 5 | Medium | **Clip library rights.** MSL clips were collected from online videos | `ai/`, `frontend/` | CC BY 4.0 credit in the app's About screen and README; check original sources before any public deployment beyond the demo |
 | 6 | Low | **Name overlap** with Isharatech (Cadi Ayyad) | pitch | Team kept "Ishara". The pitch acknowledges Isharatech by name |
 | 7 | Low | **Darija STT quality unknown** (Azure `ar-MA`) | `backend/` | Typed input is the fallback path in the UI |
-| 8 | High | **Fast transcription `ar-MA` not verified.** `/asr` uses Azure fast transcription (ADR-009); locale and region support are untested with a real key | `backend/app/services/stt.py` | The first call with the dev key settles it. Fallback: short-audio REST with ogg/opus |
+| 8 | High | **Fast transcription `ar-MA` not verified.** `/asr` uses Azure fast transcription (ADR-009); locale and region support are untested with a real key. **Settled 2026-11-28 by a live test on the dev stack: every `ar-MA` request returns 502 `ASR_FAILED` (ElevenLabs Darija speech, WAV 16 kHz mono), while `fr-FR` audio through the same path is transcribed word for word in 0.4 to 0.6 s.** Darija voice replies do not work today | `backend/app/services/stt.py` | Front end now shows a one-tap "write instead" on `ASR_FAILED`. Fix: short-audio REST (or real-time STT) for `ar-MA`, or another Darija ASR (e.g. atlasia MoulSot v0.3, Apache-2.0) |
 | 9 | High | **LLM prompts not written.** `/translate` and `/gloss` return `LLM_FAILED` (logged `prompt_missing`) until `backend/app/prompts/translate_v1.md` and `gloss_v1.md` exist. Mock mode is unaffected | `backend/app/prompts/` (Fatih) | Prompts follow the request format in `architecture.md`, "API implementation" |
 | 10 | Medium | **`vocab.json` shape assumed** as an array of `{"index","gloss_id","gloss"}` | `backend/app/services/vocab.py`, `ai/` export | Fatih to confirm or change the export; the API refuses to start on a mismatch |
 | 11 | Medium | **"Temperature 0" cannot be sent to Claude Haiku 5.5** (400 on non-default sampling); replaced by schema-constrained output (ADR-010) | `security.md`, `backend/CLAUDE.md` | Fatih to approve ADR-010 and update both rule lines |
@@ -73,6 +73,7 @@
 - 2026-11-28 05:30 UTC | Added #14 (dev mocks) and #15 (Static Web Apps config unused) | Haroun (feat/be-api)
 - 2026-11-28 03:30 UTC | `public` context added to the supported list, approved by Fatih | Haroun (feat/be-api) |
 - 2026-11-28 02:45 UTC | Camera floor lowered from 30 to 20 fps (measured), after live phone tests; AI to confirm 20 to 30 fps input | Zakaria
+- 2026-11-28 20:20 UTC | #8 settled by a live test (ar-MA fails, fr-FR works); translate_v1 gets a Darija glossary for the 12 signs after a live check found mixed wording (البطن/الكرش, ساعد/عاونّي, استنى/ننتظر instead of تسنى) | Zakaria (feat/darija-glossary)
 - 2026-11-28 02:10 UTC | Added #8 to #13 from the backend build (fast transcription locale, missing prompts, vocab shape, temperature, subscribe grant, lockfile platform) | Haroun (feat/be-api)
 - 2026-11-28 00:50 UTC | 30 fps rule clarified (measure, never hard min) | Fatih review
 - 2026-11-28 00:30 UTC | Initial issues, intentional decisions and deferred list from team decisions D1 to D15 | Fatih

@@ -93,6 +93,7 @@ def write_model_dir(d: Path, feature_version: str = __feature_version__) -> Path
         "model_type": "embedding-prototype",
         "feature_version": feature_version,
         "confidence_threshold": 0.5,
+        "score_floor": -1.0,
         "inputs": {"features": [1, WINDOW_FRAMES, FEATURE_DIM], "mask": [1, WINDOW_FRAMES]},
         "landmarker": {
             "file": "holistic_landmarker.task",

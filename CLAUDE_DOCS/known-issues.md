@@ -31,6 +31,7 @@
 | 17 | Medium | **Pre-training data licences unconfirmed** (KSL, MINDS-Libras, LIBRAS-UFOP, INCLUDE-50 via Hugging Face) | `ai/` | Fine for the demo; confirm before public release; credits in the model manifest |
 | 18 | High | **Worker not yet run against LiveKit with a real model.** `worker/` is implemented and unit-tested on synthetic keypoints and a tiny ONNX model; no end-to-end run with the dev LiveKit project, the exported model and a phone camera yet, so CPU fps and end-of-signing to `recognition.final` latency are unmeasured | `worker/` | Run `python -m worker dev`, sign 3 known signs, record the latency (worker/CLAUDE.md, "Verify") |
 | 19 | Medium | **Portrait versus landscape framing.** MediaPipe coordinates are fractions of frame width and height, so a portrait phone frame changes vertical distances relative to the mostly landscape training video: about 6 to 7 points top-1 (`ai/reports/eval-2026-11-28.md` section 5) | `ai/` | Fix: aspect-correct coordinates at extraction (frame size is known) plus aspect augmentation in training; needs a feature version bump and re-export |
+| 20 | Medium | **Rejection trades a few right answers for far fewer invented ones.** Since `isolated-a-0.3` a movement matching no vocabulary sign is removed as `no_sign` instead of guessed. MSL test half, 12-sign rounds: 94% of right answers kept, 65% of wrong answers and 65% of signs outside the vocabulary rejected; inputs with no hands always rejected (`ai/reports/eval-2026-11-28.md` section 2) | `ai/` | The deaf person re-signs or uses the phrase grid. `SCORE_FLOOR_KEEP` in `ai/src/ishara/config.py` moves the balance; re-export to apply |
 
 ---
 
@@ -65,6 +66,7 @@
 ---
 
 ## Change Log
+- 2026-11-28 19:30 UTC | Added #20 rejection trade-off (measured) | Fatih (fix/ai-open-set-rejection, after Haroun's end-to-end findings)
 - 2026-11-28 15:10 UTC | Added #19 portrait/landscape framing (measured; #11 on the branch) | Fatih (feat/ai-recogniser)
 - 2026-11-28 14:50 UTC | #18 narrowed (#10 on the branch): worker implemented, live end-to-end run still pending | Haroun (feat/wk-plumbing)
 - 2026-11-28 14:45 UTC | #1 accuracy updated to the clean test half (isolated-a-0.2); #4 references the fixed split | Fatih (feat/ai-recogniser)

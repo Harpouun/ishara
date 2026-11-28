@@ -59,7 +59,7 @@ Read only by `worker/config.py` (pydantic-settings, also from `worker/.env`). Th
 | `LIVEKIT_API_SECRET` | yes | yes | |
 | `LIVEKIT_AGENT_NAME` | yes | no | Must match backend: the worker registers for explicit dispatch under this name, so only rooms the API dispatches to get a worker. Letters, digits, `_`, `-` |
 | `MODEL_BASE_URL` | yes | no | Public Blob container for `models/`, `https://` only; the worker downloads `<MODEL_BASE_URL>/<MODEL_VERSION>/{manifest.json, vocab.json, recogniser-<version>.onnx, holistic_landmarker.task}` into a temporary directory deleted on exit |
-| `MODEL_VERSION` | yes | no | Current: `isolated-a-0.2`. Same value in API and worker. Must equal the manifest's `model_version` and match `^[a-z0-9][a-z0-9._-]{0,47}$` without `..` (part of the download URL) |
+| `MODEL_VERSION` | yes | no | Current: `isolated-a-0.3` (needs the `ishara` package with rejection; `isolated-a-0.2` lacks `score_floor` and is refused). Same value in API and worker. Must equal the manifest's `model_version` and match `^[a-z0-9][a-z0-9._-]{0,47}$` without `..` (part of the download URL) |
 | `DEVICE` | no | no | `cpu` (default, and the only option the Docker image supports) or `cuda` (needs an image with `onnxruntime-gpu`) |
 | `MIN_FPS` | no | no | Default 30. Below it (with a 5% tolerance for 29.x cameras), measured over 2 s of processed frames, the worker sends `quality.warning: low_fps` at most every 10 s |
 | `LOG_LEVEL` | no | no | `INFO` default; applies to the `ishara` loggers. LiveKit's own loggers follow `LIVEKIT_LOG_LEVEL` or `--log-level` |
@@ -93,6 +93,7 @@ Each provider group is optional on `dev`; `MOCK_PROVIDERS` is computed from what
 ---
 
 ## Change Log
+- 2026-11-28 19:30 UTC | Current MODEL_VERSION isolated-a-0.3 | Fatih (fix/ai-open-set-rejection, after Haroun's end-to-end findings)
 - 2026-11-28 16:17 UTC | Worker: configure.sh sets every worker variable on `ishara-worker-<stage>`, MODEL_VERSION rule matches worker/config.py, DEVICE optional (default cpu); ACR_PULL_PASSWORD listed | Haroun (feat/infra-configure)
 - 2026-11-28 14:50 UTC | Worker table matches worker/config.py: validation rules, DEVICE optional with default cpu, MIN_FPS behaviour, LOG_LEVEL scope | Haroun (feat/wk-plumbing)
 - 2026-11-28 14:45 UTC | Current MODEL_VERSION isolated-a-0.2 | Fatih (feat/ai-recogniser)

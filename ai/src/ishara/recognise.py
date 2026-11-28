@@ -9,8 +9,9 @@ from pathlib import Path
 
 import numpy as np
 
-from ishara.config import SCORE_TEMPERATURE, TOP_K_ALTERNATIVES
+from ishara.config import MIN_HAND_FRAME_SHARE, SCORE_TEMPERATURE, TOP_K_ALTERNATIVES
 from ishara.features import FEATURE_DIM, __feature_version__, model_input
+from ishara.features.layout import LEFT_HAND_START, RIGHT_HAND_START
 from ishara.segment import MessageEnded, Sign
 
 FIRST_SIGN_INDEX = 2  # vocab.json: 0 = blank, 1 = false start, signs from 2 (shared with the API)
@@ -34,6 +35,12 @@ def softmax(x: np.ndarray, temperature: float) -> np.ndarray:
     return e / e.sum()
 
 
+def hand_frame_share(raw: np.ndarray) -> float:
+    """Share of frames (T, K, 3) in which MediaPipe found at least one hand."""
+    hands = raw[:, [LEFT_HAND_START, RIGHT_HAND_START], 0]
+    return float(np.isfinite(hands).any(axis=1).mean()) if len(raw) else 0.0
+
+
 class Recogniser:
     def __init__(self, model_dir: str | Path, device: str = "cpu"):
         import onnxruntime as ort
@@ -49,8 +56,12 @@ class Recogniser:
         if manifest.get("inputs", {}).get("features", [None, None, None])[2] != FEATURE_DIM:
             raise ModelError("model feature dimension does not match ishara.features.FEATURE_DIM")
         self.signs = self._parse_vocab(vocab)
-        self.model_version: str = manifest["model_version"]
-        self.threshold = float(manifest["confidence_threshold"])
+        try:
+            self.model_version: str = manifest["model_version"]
+            self.threshold = float(manifest["confidence_threshold"])
+            self.score_floor = float(manifest["score_floor"])
+        except (KeyError, TypeError, ValueError) as exc:
+            raise ModelError("manifest.json lacks model_version, confidence_threshold or score_floor") from exc
         self.landmarker_path = model_dir / LANDMARKER_FILE
         if not self.landmarker_path.exists():
             raise ModelError(f"missing {LANDMARKER_FILE}")
@@ -79,7 +90,18 @@ class Recogniser:
         return out[0]
 
     def recognise_sign(self, sign: Sign, index: int, message_start: float) -> dict:
-        p = softmax(self.scores(sign.raw), SCORE_TEMPERATURE)
+        """A contract RecognizedSign, or a RemovedSpan (reason no_sign) when the movement matches no vocabulary sign:
+        better a gap the deaf person can re-sign than a word they did not sign. build_recognition sorts them out."""
+        span = {
+            "start_s": round(max(0.0, sign.start_s - message_start), 3),
+            "end_s": round(max(0.0, sign.end_s - message_start), 3),
+        }
+        if hand_frame_share(sign.raw) < MIN_HAND_FRAME_SHARE:
+            return span | {"reason": "no_sign"}
+        scores = self.scores(sign.raw)
+        if float(scores.max()) < self.score_floor:
+            return span | {"reason": "no_sign"}
+        p = softmax(scores, SCORE_TEMPERATURE)
         order = np.argsort(p)[::-1]
         best = int(order[0])
         alternatives = [
@@ -91,15 +113,17 @@ class Recogniser:
             "index": index,
             "gloss": self.signs[best].gloss,
             "gloss_id": self.signs[best].gloss_id,
-            "start_s": round(max(0.0, sign.start_s - message_start), 3),
-            "end_s": round(max(0.0, sign.end_s - message_start), 3),
+            **span,
             "confidence": round(confidence, 4),
             "uncertain": confidence < self.threshold,
             "alternatives": alternatives,
         }
 
     def build_recognition(self, segment_id: str, message: MessageEnded, signs: list[dict]) -> dict:
-        """Assemble the contract Recognition object for one message."""
+        """Assemble the contract Recognition object for one message from recognise_sign's results, in order.
+        Rejected pieces join the segmenter's removed spans; the remaining signs are numbered from 0."""
+        recognised = [s | {"index": k} for k, s in enumerate(s for s in signs if "reason" not in s)]
+        rejected = [s for s in signs if "reason" in s]
 
         def rel(span: tuple[float, float]) -> dict:
             return {
@@ -111,7 +135,9 @@ class Recogniser:
             "segment_id": segment_id,
             "duration_s": round(min(MAX_DURATION_S, max(0.0, message.t - message.start_s)), 3),
             "model_version": self.model_version,
-            "signs": signs,
-            "removed": [rel(s) | {"reason": "no_sign"} for s in message.removed],
+            "signs": recognised,
+            "removed": sorted(
+                [rel(s) | {"reason": "no_sign"} for s in message.removed] + rejected, key=lambda s: s["start_s"]
+            ),
             "pauses": [rel(s) for s in message.pauses],
         }

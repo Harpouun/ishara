@@ -18,8 +18,8 @@ import yaml
 
 from ishara import config as C
 from ishara.data.augment import augment
-from ishara.data.msl import norm_gloss
 from ishara.data.packed import Clip, load_packed
+from ishara.data.splits import demo_glosses, split_msl
 from ishara.features import FEATURE_DIM, __feature_version__, features, resample
 from ishara.models.encoder import CosFace, Encoder
 
@@ -33,7 +33,7 @@ def batch_inputs(clips: list[Clip], rng: np.random.Generator | None = None) -> t
         raw = clip.raw
         if rng is not None:
             raw = augment(raw, rng)
-            n = int(np.clip(round(len(raw) * rng.uniform(*C.AUG_SPEED)), C.MIN_SIGN_FRAMES, C.WINDOW_FRAMES))
+            n = int(np.clip(round(len(raw) * rng.uniform(*C.AUG_SPEED)), C.AUG_MIN_FRAMES, C.WINDOW_FRAMES))
         else:
             n = min(len(raw), C.WINDOW_FRAMES)
         xs[i, :n] = features(resample(raw, n))
@@ -95,13 +95,8 @@ def main() -> None:
     device = "cuda" if torch.cuda.is_available() else "cpu"
     clips = [c for name in cfg["datasets"] for c in load_packed(name)]
     if cfg.get("msl_single_clip_glosses"):
-        msl = load_packed("msl")
-        for c in msl:
-            c.label = "msl::" + norm_gloss(c.label.split("::", 1)[1])
-        counts: dict[str, int] = {}
-        for c in msl:
-            counts[c.label] = counts.get(c.label, 0) + 1
-        clips += [c for c in msl if counts[c.label] == 1]  # glosses with 2+ clips stay unseen for evaluation
+        # glosses with 2+ clips stay unseen: they are the calibration and test halves (ishara.data.splits)
+        clips += split_msl(demo_glosses(Path(cfg["vocab"]))).train
     seed = cfg.get("seed", C.SEED)
     epochs = cfg.get("epochs", C.TRAIN_EPOCHS)
     t0 = time.time()

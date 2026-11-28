@@ -12,12 +12,13 @@ import numpy as np
 import pytest
 from conftest import keypoints
 from contract import validate
-from ishara.config import MAX_SEGMENT_FRAMES, MESSAGE_END_FRAMES, REST_FRAMES
+from ishara.config import MAX_SEGMENT_FRAMES, MESSAGE_END_S, REST_S
 from ishara.recognise import Recogniser
+from livekit import rtc
 
-from worker.config import MAX_FRAME_HEIGHT, MAX_FRAME_WIDTH
+from worker.agent import frame_input
 from worker.messages import encode
-from worker.pipeline import FpsMeter, SignPipeline, fit_frame
+from worker.pipeline import CaptureClock, FpsMeter, SignPipeline
 
 FPS = 30.0
 POLL_S = 0.001
@@ -30,11 +31,13 @@ class ScriptedExtractor:
         self.failing = failing
         self.calls = 0
         self.timestamps: list[int] = []
+        self.rotations: list[int] = []
         self.closed = False
 
-    def __call__(self, rgb: np.ndarray, timestamp_ms: int) -> np.ndarray:
+    def __call__(self, rgb: np.ndarray, timestamp_ms: int, rotation_deg: int) -> np.ndarray:
         self.calls += 1
         self.timestamps.append(timestamp_ms)
+        self.rotations.append(rotation_deg)
         index = int(rgb[0, 0, 0])
         if index in self.failing:
             raise RuntimeError("landmarker failed")
@@ -49,14 +52,19 @@ def script(pattern: list[tuple[bool, int]]) -> list[np.ndarray]:
     return [keypoints(up, rng) for up, n in pattern for _ in range(n)]
 
 
-def two_signs() -> list[np.ndarray]:
+def frames_for(seconds: float, fps: float) -> int:
+    return int(np.ceil(seconds * fps)) + 1
+
+
+def two_signs(fps: float = FPS) -> list[np.ndarray]:
+    """Two signs of about 0.6 s and 0.5 s with a short pause, then hands down to end the message."""
     return script(
         [
             (False, 5),
-            (True, 20),
-            (False, REST_FRAMES + 2),
-            (True, 15),
-            (False, MESSAGE_END_FRAMES + 1),
+            (True, round(0.6 * fps)),
+            (False, frames_for(REST_S, fps) + 1),
+            (True, round(0.5 * fps)),
+            (False, frames_for(MESSAGE_END_S, fps) + 1),
         ]
     )
 
@@ -77,9 +85,12 @@ async def until(condition, what: str) -> None:
 
 
 class Harness:
-    def __init__(self, model_dir, extractor: ScriptedExtractor, fps: float = FPS) -> None:
+    def __init__(
+        self, model_dir, extractor: ScriptedExtractor, fps: float = FPS, rotation_deg: int = 0
+    ) -> None:
         self.extractor = extractor
         self.fps = fps
+        self.rotation_deg = rotation_deg
         self.published: list[dict] = []
         self.pipeline = SignPipeline(
             extractor_factory=lambda: extractor,
@@ -101,7 +112,7 @@ class Harness:
 
     async def feed(self, start: int, stop: int) -> None:
         for i in range(start, stop):
-            self.pipeline.offer(frame_carrying(i), i / self.fps)
+            self.pipeline.offer(frame_carrying(i), i / self.fps, self.rotation_deg)
             await until(lambda i=i: self.extractor.calls > i, f"frame {i}")
 
     async def stop(self) -> None:
@@ -121,11 +132,12 @@ def run(scenario) -> Harness:
     return asyncio.run(asyncio.wait_for(scenario(), WAIT_S * 3))
 
 
-def test_two_signs_produce_the_contract_sequence(model_dir):
-    extractor = ScriptedExtractor(two_signs())
+@pytest.mark.parametrize("fps", [FPS, 20.0])
+def test_two_signs_produce_the_contract_sequence(model_dir, fps):
+    extractor = ScriptedExtractor(two_signs(fps))
 
     async def scenario() -> Harness:
-        h = Harness(model_dir, extractor)
+        h = Harness(model_dir, extractor, fps=fps)
         h.start()
         await h.feed(0, len(extractor.frames))
         await h.until_final()
@@ -133,6 +145,9 @@ def test_two_signs_produce_the_contract_sequence(model_dir):
         return h
 
     h = run(scenario)
+    # MIN_FPS stays 30, so 20 fps is still reported, but segmentation does not change.
+    assert ("quality.warning" in h.types()) == (fps < FPS)
+    h.published = [m for m in h.published if m["type"] != "quality.warning"]
     assert h.types() == [
         "signing.started",
         "recognition.partial",
@@ -244,18 +259,10 @@ def test_a_full_queue_drops_the_oldest_frames(model_dir):
     async def scenario() -> Harness:
         h = Harness(model_dir, extractor)
         for i in range(5):
-            h.pipeline.offer(frame_carrying(i), i / FPS)
+            h.pipeline.offer(frame_carrying(i), i / FPS, 0)
         return h
 
     assert run(scenario).pipeline.dropped_frames == 3
-
-
-def test_oversized_frames_are_subsampled():
-    fitted = fit_frame(np.zeros((2160, 3840, 3), np.uint8))
-    assert fitted.shape[0] <= MAX_FRAME_HEIGHT
-    assert fitted.shape[1] <= MAX_FRAME_WIDTH
-    small = np.zeros((480, 640, 3), np.uint8)
-    assert fit_frame(small) is small
 
 
 def test_fps_meter_needs_a_window_before_reporting():
@@ -263,3 +270,47 @@ def test_fps_meter_needs_a_window_before_reporting():
     readings = [meter.tick(i / FPS) for i in range(61)]
     assert readings[0] is None
     assert readings[-1] == pytest.approx(FPS)
+
+
+def test_rotation_metadata_reaches_the_extractor_with_untouched_pixels(model_dir):
+    extractor = ScriptedExtractor(script([(False, 3)]))
+
+    async def scenario() -> Harness:
+        h = Harness(model_dir, extractor, rotation_deg=90)
+        h.start()
+        await h.feed(0, 3)
+        await h.stop()
+        return h
+
+    run(scenario)
+    assert extractor.rotations == [90, 90, 90]
+
+
+def test_frame_input_reads_rotation_and_keeps_the_frame_as_sent():
+    width, height = 6, 4
+    pixels = bytes(range(width * height * 3))
+    frame = rtc.VideoFrame(width, height, rtc.VideoBufferType.RGB24, pixels)
+    event = rtc.VideoFrameEvent(
+        frame=frame, timestamp_us=0, rotation=rtc.VideoRotation.VIDEO_ROTATION_270
+    )
+    rgb, rotation_deg = frame_input(event)
+    assert rotation_deg == 270
+    assert rgb.shape == (height, width, 3)
+    assert rgb.tobytes() == pixels
+
+
+def test_capture_clock_follows_capture_timestamps_not_arrival():
+    clock = CaptureClock()
+    # Joined 2 s before the first frame; frames 50 ms apart arrive in a burst.
+    assert clock.seconds(7_000_000, received_s=2.0) == pytest.approx(2.0)
+    assert clock.seconds(7_050_000, received_s=2.001) == pytest.approx(2.05)
+    assert clock.seconds(7_100_000, received_s=2.002) == pytest.approx(2.1)
+
+
+def test_capture_clock_never_goes_back_when_a_track_restarts():
+    clock = CaptureClock()
+    clock.seconds(9_000_000, received_s=1.0)
+    last = clock.seconds(10_000_000, received_s=1.5)
+    restarted = clock.seconds(100, received_s=1.6)
+    assert restarted >= last
+    assert clock.seconds(1_000_100, received_s=1.7) == pytest.approx(restarted + 1.0)

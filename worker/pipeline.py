@@ -9,7 +9,6 @@ from __future__ import annotations
 
 import asyncio
 import logging
-import math
 import time
 from collections import deque
 from collections.abc import Awaitable, Callable
@@ -25,8 +24,6 @@ from worker.config import (
     FPS_TOLERANCE,
     FPS_WINDOW_S,
     FRAME_QUEUE_SIZE,
-    MAX_FRAME_HEIGHT,
-    MAX_FRAME_WIDTH,
     PIPELINE_FAILED_MESSAGE,
     RESULT_QUEUE_SIZE,
     SEGMENT_ID_PREFIX,
@@ -52,9 +49,10 @@ Publish = Callable[[WorkerMessage], Awaitable[None]]
 
 
 class Extractor(Protocol):
-    """ishara.features.extract.HolisticExtractor: RGB frame + increasing ms -> raw (K, 3)."""
+    """ishara.features.extract.HolisticExtractor: RGB frame, increasing ms and the frame's
+    rotation metadata -> raw (K, 3). It turns the frame upright itself."""
 
-    def __call__(self, rgb: np.ndarray, timestamp_ms: int) -> np.ndarray: ...
+    def __call__(self, rgb: np.ndarray, timestamp_ms: int, rotation_deg: int) -> np.ndarray: ...
 
     def close(self) -> None: ...
 
@@ -71,15 +69,27 @@ class Recognises(Protocol):
     ) -> dict: ...
 
 
-def fit_frame(rgb: np.ndarray) -> np.ndarray:
-    """Subsample frames above the size limit by a whole factor on both axes.
+class CaptureClock:
+    """Frame capture timestamps (microseconds) -> seconds since the worker joined the room.
 
-    MediaPipe returns landmarks normalised to the image, so an even subsample changes their
-    precision, not their meaning. It costs no copy here.
+    The segmenter measures pauses on these times, so they follow the camera, not the moment a
+    frame reached the worker. The first frame anchors capture time to the receive clock; a
+    timestamp that goes backwards (a restarted track) anchors again, never moving time back.
     """
-    height, width = rgb.shape[:2]
-    step = math.ceil(max(width / MAX_FRAME_WIDTH, height / MAX_FRAME_HEIGHT, 1.0))
-    return rgb if step == 1 else rgb[::step, ::step]
+
+    def __init__(self) -> None:
+        self._anchor_us = 0
+        self._anchor_s = 0.0
+        self._last_us: int | None = None
+        self._last_s = 0.0
+
+    def seconds(self, timestamp_us: int, received_s: float) -> float:
+        if self._last_us is None or timestamp_us < self._last_us:
+            self._anchor_us = timestamp_us
+            self._anchor_s = max(received_s, self._last_s)
+        self._last_us = timestamp_us
+        self._last_s = self._anchor_s + (timestamp_us - self._anchor_us) / 1_000_000
+        return self._last_s
 
 
 class FpsMeter:
@@ -174,7 +184,7 @@ class SignPipeline:
         self._extractor: Extractor | None = None
         self._segmenter = PauseSegmenter()
         self._last_ms = -1
-        self._frames: asyncio.Queue[tuple[np.ndarray, float]] = asyncio.Queue(FRAME_QUEUE_SIZE)
+        self._frames: asyncio.Queue[tuple[np.ndarray, float, int]] = asyncio.Queue(FRAME_QUEUE_SIZE)
         self._results: asyncio.Queue[_Item] = asyncio.Queue(RESULT_QUEUE_SIZE)
         self._fps = FpsMeter()
         self._fps_warning = Throttle(WARNING_REPEAT_S)
@@ -184,12 +194,16 @@ class SignPipeline:
         self._segment: _Segment | None = None
         self.dropped_frames = 0
 
-    def offer(self, rgb: np.ndarray, t: float) -> None:
-        """Queue a frame (t = seconds since the worker joined), dropping the oldest when full."""
+    def offer(self, rgb: np.ndarray, t: float, rotation_deg: int) -> None:
+        """Queue a frame as received, dropping the oldest when full.
+
+        t: capture time in seconds since the worker joined (CaptureClock). rotation_deg: the
+        frame's rotation metadata. Pixels are passed on untouched; ishara does all preprocessing.
+        """
         if self._frames.full():
             self._frames.get_nowait()
             self.dropped_frames += 1
-        self._frames.put_nowait((fit_frame(rgb), t))
+        self._frames.put_nowait((rgb, t, rotation_deg))
 
     async def run(self) -> None:
         loop = asyncio.get_running_loop()
@@ -197,8 +211,8 @@ class SignPipeline:
         results = asyncio.create_task(self._publish_results())
         try:
             while True:
-                rgb, t = await self._frames.get()
-                await self._process(loop, rgb, t)
+                rgb, t, rotation_deg = await self._frames.get()
+                await self._process(loop, rgb, t, rotation_deg)
         finally:
             results.cancel()
             await asyncio.gather(results, return_exceptions=True)
@@ -218,18 +232,24 @@ class SignPipeline:
             self._extractor = None
         self._extract_pool.shutdown(wait=False, cancel_futures=True)
 
-    def _step(self, rgb: np.ndarray, t: float) -> list[SigningStarted | Sign | MessageEnded]:
+    def _step(
+        self, rgb: np.ndarray, t: float, rotation_deg: int
+    ) -> list[SigningStarted | Sign | MessageEnded]:
         if self._extractor is None:
             raise RuntimeError("run() creates the extractor before the first frame")
         # MediaPipe rejects a timestamp that does not increase, even by rounding.
         ms = max(int(t * 1000), self._last_ms + 1)
         self._last_ms = ms
-        return self._segmenter.push(self._extractor(rgb, ms), t)
+        return self._segmenter.push(self._extractor(rgb, ms, rotation_deg), t)
 
-    async def _process(self, loop: asyncio.AbstractEventLoop, rgb: np.ndarray, t: float) -> None:
+    async def _process(
+        self, loop: asyncio.AbstractEventLoop, rgb: np.ndarray, t: float, rotation_deg: int
+    ) -> None:
         generation = self._generation
         try:
-            events = await loop.run_in_executor(self._extract_pool, self._step, rgb, t)
+            events = await loop.run_in_executor(
+                self._extract_pool, self._step, rgb, t, rotation_deg
+            )
         except Exception as exc:
             self._log_failure("extraction_failed", self._segment, exc)
             await self._fail(self._segment, t)

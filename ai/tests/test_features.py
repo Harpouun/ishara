@@ -42,3 +42,15 @@ def test_model_input_masks_padding_and_resamples_long_signs():
     assert x.shape == (WINDOW_FRAMES, FEATURE_DIM) and m.sum() == 10 and not x[10:].any()
     x, m = model_input(clip(rng, n=200))
     assert m.all()
+
+
+def test_upright_turns_clockwise_and_rejects_odd_angles():
+    from ishara.features.extract import upright
+
+    img = np.zeros((2, 3, 3), np.uint8)
+    img[0, 0] = 255  # top-left marker of a landscape frame
+    turned = upright(img, 90)
+    assert turned.shape == (3, 2, 3) and turned[0, -1].all()  # clockwise: top-left goes to top-right
+    assert (upright(img, 0) == img).all()
+    with pytest.raises(ValueError):
+        upright(img, 45)

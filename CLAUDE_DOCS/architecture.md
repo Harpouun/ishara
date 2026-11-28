@@ -94,9 +94,11 @@ No database. All state is per conversation and in memory.
 
 ```
 frame (RGB, 30fps)
-  -> ishara.features.extract.HolisticExtractor: pose 0..24 + face subset (27) + left hand 21 + right hand 21
+  -> ishara.features.extract.HolisticExtractor(rgb, ts_ms, rotation_deg): frame turned upright from its rotation
+       metadata, then pose 0..24 + face subset (27) + left hand 21 + right hand 21
   -> ishara.segment.PauseSegmenter: wrist above the rest line = signing;
-       ~0.27 s hands down closes one sign, ~1.5 s closes the message (contract segment)
+       0.25 s hands down closes one sign, 1.5 s closes the message (contract segment); durations measured on
+       frame timestamps, so any frame rate from 20 fps up behaves the same
   -> per sign: ishara.features.model_input -> [64 x FEATURE_DIM (716)] + mask
        (centred on the shoulder midpoint, scaled by shoulder width, hands also wrist-centred,
         missing hand = zeros + flag, positions + velocities; long signs resampled to 64 frames)
@@ -121,10 +123,12 @@ python -m worker dev|start   (worker/__main__.py)
      dispatch metadata {"context"} validated; connect with auto-subscribe off
      worker.ready to every participant as it joins
      subscribe only to the first video track named sign-cam; a re-published sign-cam (camera retry) is picked up again
-     rtc.VideoStream(RGB24, ring buffer of 2) -> pipeline.SignPipeline.offer (drops the oldest frame when full)
+     rtc.VideoStream(RGB24, ring buffer of 2) -> pipeline.SignPipeline.offer(rgb, capture time, rotation)
+        (drops the oldest frame when full; pixels passed on as received, never rotated or resized here)
   pipeline.SignPipeline (one per sign-cam stream):
-     frames above 1920x1080 subsampled; one extraction thread per stream (MediaPipe VIDEO mode is stateful):
-        ishara HolisticExtractor -> ishara PauseSegmenter (1024-frame cap per message lives there)
+     one extraction thread per stream (MediaPipe VIDEO mode is stateful):
+        ishara HolisticExtractor(rgb, ts_ms, rotation_deg) turns the frame upright
+        -> ishara PauseSegmenter (durations in seconds; 1024-frame cap per message lives there)
      each Sign -> Recogniser.recognise_sign on the shared pool
      one ordered result loop: signing.started, recognition.partial per sign, signing.ended, recognition.final
      every Recognition validated against the contract model before it is sent; topic ishara, reliable
@@ -134,7 +138,8 @@ python -m worker dev|start   (worker/__main__.py)
   the session context); anything else is dropped and logged by type only
 ```
 
-- Timestamps (`t`, segmenter time) are seconds since the worker joined the room, from the receive clock; MediaPipe gets strictly increasing milliseconds derived from them.
+- Timestamps (`t`, segmenter time) are seconds since the worker joined the room, taken from each frame's capture timestamp (`pipeline.CaptureClock`: anchored to the receive clock on the first frame, and again when a restarted track's timestamps go backwards, so time never moves back). The segmenter's thresholds are durations, so measuring them on capture time keeps network jitter from splitting or merging signs. MediaPipe gets strictly increasing milliseconds derived from them.
+- Rotation comes from `VideoFrameEvent.rotation` (0, 90, 180, 270) and is applied only inside `ishara.features`, so training and serving share one preprocessing path.
 - Logs carry room, segment id, timings, model version, dropped-frame counts and exception types. Never glosses, keypoints or exception messages (validation errors quote their input).
 - The context is held per session but not used by the recogniser: the vocabulary is the same for every context today.
 
@@ -168,6 +173,8 @@ Full requirements in `security.md`.
 ---
 
 ## Change Log
+- 2026-11-28 16:12 UTC | Worker adapted to the timed segmenter and upright frames: capture-time clock, frame rotation passed to ishara, worker no longer subsamples frames | Haroun (feat/wk-plumbing)
+- 2026-11-28 15:10 UTC | Segmenter thresholds in seconds; frames turned upright before detection | Fatih (feat/ai-recogniser, worker questions from Haroun)
 - 2026-11-28 14:50 UTC | Worker as built: start-up model checks, sign-cam subscription, threaded pipeline with bounded queues, ordered data-channel output, Docker image | Haroun (feat/wk-plumbing)
 - 2026-11-28 13:45 UTC | Blob layout for model folders and clips; deploy script | Fatih (feat/ai-recogniser)
 - 2026-11-28 13:30 UTC | Recognition pipeline replaced with the implemented one: pause segmenter + embedding recogniser with prototypes (ADR-011) | Fatih (feat/ai-recogniser)

@@ -40,12 +40,28 @@ from worker.messages import (
     encode,
     parse_browser_message,
 )
-from worker.pipeline import SignPipeline
+from worker.pipeline import CaptureClock, SignPipeline
 
 logger = logging.getLogger("ishara.worker")
 
 _RECOGNISER = "recogniser"
 _RECOGNISE_POOL = "recognise_pool"
+
+
+# LiveKit frame rotation metadata in the degrees ishara's extractor takes.
+ROTATION_DEGREES = {
+    rtc.VideoRotation.VIDEO_ROTATION_0: 0,
+    rtc.VideoRotation.VIDEO_ROTATION_90: 90,
+    rtc.VideoRotation.VIDEO_ROTATION_180: 180,
+    rtc.VideoRotation.VIDEO_ROTATION_270: 270,
+}
+
+
+def frame_input(event: rtc.VideoFrameEvent) -> tuple[np.ndarray, int]:
+    """An RGB24 frame as an (H, W, 3) view without copying, and its rotation in degrees."""
+    frame = event.frame
+    rgb = np.frombuffer(frame.data, np.uint8).reshape(frame.height, frame.width, 3)
+    return rgb, ROTATION_DEGREES[event.rotation]
 
 
 def prewarm(proc: JobProcess, model_dir: Path) -> None:
@@ -218,12 +234,13 @@ class RoomSession:
     async def _stream(self, track: rtc.Track, pipeline: SignPipeline) -> None:
         # The ring buffer drops the oldest frame when the pipeline falls behind.
         stream = rtc.VideoStream(track, format=rtc.VideoBufferType.RGB24, capacity=FRAME_QUEUE_SIZE)
+        clock = CaptureClock()
         runner = asyncio.create_task(pipeline.run())
         try:
             async for event in stream:
-                frame = event.frame
-                rgb = np.frombuffer(frame.data, np.uint8).reshape(frame.height, frame.width, 3)
-                pipeline.offer(rgb, time.monotonic() - self._joined)
+                rgb, rotation_deg = frame_input(event)
+                t = clock.seconds(event.timestamp_us, time.monotonic() - self._joined)
+                pipeline.offer(rgb, t, rotation_deg)
                 if runner.done():
                     break
         finally:

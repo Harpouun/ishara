@@ -19,9 +19,6 @@ MAX_BROWSER_MESSAGE_BYTES = 4096
 # Dispatch metadata from the API is {"context": "<id>"}.
 MAX_DISPATCH_METADATA_BYTES = 1024
 
-# security.md: frames above 1920x1080 are downscaled before keypoint extraction.
-MAX_FRAME_WIDTH = 1920
-MAX_FRAME_HEIGHT = 1080
 # Frames waiting for the extractor. Small on purpose: a slow extractor drops frames
 # instead of building latency.
 FRAME_QUEUE_SIZE = 2

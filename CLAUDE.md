@@ -216,7 +216,8 @@ python -m ishara.train --config configs/encoder-adapt.yaml
 python -m ishara.eval --run <run dir> --test minds|msl        # unseen-signer / MSL numbers we report
 python -m ishara.export --run <run dir> --vocab configs/vocab-v1.json --version <v> --out <dir> --landmarker <holistic_landmarker.task>
 python -m ishara.export --check --run <run dir> --vocab configs/vocab-v1.json --out <dir>/<v>  # parity
-python -m ishara.data.clips --vocab configs/vocab-v1.json --out <dir>/clips   # sign clips (ffmpeg)
+python -m ishara.data.references --videos <dir> --name refs-demo --signer demo-1 --landmarker <task>  # enrol a signer
+python -m ishara.data.clips --vocab configs/vocab-v2.json --out <dir>/clips [--references refs-demo --videos <dir>]
 python -m ishara.deploy --model-dir <dir>/<v> --clips-dir <dir>/clips         # Blob upload (connection string in env)
 
 # Everything locally

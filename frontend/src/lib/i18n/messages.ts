@@ -78,6 +78,9 @@ const french = {
     send: "Envoyer",
     redo: "Signer à nouveau",
     sending: "Envoi…",
+    translating: "Traduction de vos signes…",
+    translated: "Vos signes, traduits",
+    staffNext: "Au tour de l'agent",
     nothingRecognized: "Aucun signe reconnu. Signez à nouveau ou utilisez les phrases prêtes.",
     workerError: {
       MODEL_LOAD_FAILED: "La reconnaissance n'est pas disponible. Utilisez les phrases prêtes.",
@@ -117,6 +120,7 @@ const french = {
 
   hearing: {
     title: "Message",
+    signedFrom: "Signes traduits",
     waiting: "Le message de la personne s'affichera ici.",
     signingNow: "La personne signe",
     reviewing: "La personne vérifie son message",
@@ -238,6 +242,9 @@ const darija: Messages = {
     send: "صيفط",
     redo: "عاود الإشارة",
     sending: "كنصيفطو…",
+    translating: "كنترجمو الإشارات ديالك…",
+    translated: "الإشارات ديالك تترجمات",
+    staffNext: "دابا دور الموظف",
     nothingRecognized: "ما عرفنا حتى إشارة. عاود ولا استعمل الجمل الواجدين.",
     workerError: {
       MODEL_LOAD_FAILED: "القراية ديال الإشارات ما خدماتش. استعمل الجمل الواجدين.",
@@ -277,6 +284,7 @@ const darija: Messages = {
 
   hearing: {
     title: "الرسالة",
+    signedFrom: "الإشارات اللي تترجمات",
     waiting: "الرسالة ديال الشخص غادي تبان هنا.",
     signingNow: "الشخص كيدير الإشارات",
     reviewing: "الشخص كيتأكد من الرسالة ديالو",
@@ -396,6 +404,9 @@ const arabic: Messages = {
     send: "أرسل",
     redo: "أعد الإشارة",
     sending: "جارٍ الإرسال…",
+    translating: "جارٍ ترجمة إشاراتك…",
+    translated: "تُرجمت إشاراتك",
+    staffNext: "الآن دور الموظف",
     nothingRecognized: "لم نتعرف على أي إشارة. أعد الإشارة أو استخدم العبارات الجاهزة.",
     workerError: {
       MODEL_LOAD_FAILED: "التعرف على الإشارات غير متاح. استخدم العبارات الجاهزة.",
@@ -435,6 +446,7 @@ const arabic: Messages = {
 
   hearing: {
     title: "الرسالة",
+    signedFrom: "الإشارات المترجمة",
     waiting: "ستظهر رسالة الشخص هنا.",
     signingNow: "الشخص يؤشر الآن",
     reviewing: "الشخص يتحقق من رسالته",

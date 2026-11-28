@@ -68,7 +68,7 @@ export function HearingPanel({ model }: { model: ConversationModel }) {
 
         <AnimatePresence initial={false}>
           {thread.map((item) => (
-            <Bubble key={item.id} item={item} latest={item.id === latestDeafId} fromPhraseLabel={t.hearing.fromPhrase} uncertainNote={t.hearing.uncertainNote} glossNote={t.hearing.translationFailed} />
+            <Bubble key={item.id} item={item} latest={item.id === latestDeafId} fromPhraseLabel={t.hearing.fromPhrase} uncertainNote={t.hearing.uncertainNote} glossNote={t.hearing.translationFailed} signedFrom={t.hearing.signedFrom} />
           ))}
         </AnimatePresence>
 
@@ -154,12 +154,14 @@ function Bubble({
   fromPhraseLabel,
   uncertainNote,
   glossNote,
+  signedFrom,
 }: {
   item: ThreadItem;
   latest: boolean;
   fromPhraseLabel: string;
   uncertainNote: string;
   glossNote: string;
+  signedFrom: string;
 }) {
   const deaf = item.from === "deaf";
   return (
@@ -180,8 +182,24 @@ function Bubble({
       >
         {item.kind === "phrase" && <p className="mb-1 text-base font-semibold text-ink-soft">{fromPhraseLabel}</p>}
         {item.kind === "glosses" && <p className="mb-1 text-base font-semibold text-alert">{glossNote}</p>}
+        {deaf && item.signs.length > 0 && (
+          <ul aria-label={signedFrom} className="mb-2.5 flex flex-wrap gap-1.5">
+            {item.signs.map((s, i) => (
+              <motion.li
+                key={`${i}-${s.glossId}`}
+                initial={latest ? { opacity: 0, y: 6, scale: 0.9 } : false}
+                animate={{ opacity: 1, y: 0, scale: 1 }}
+                transition={{ type: "spring", stiffness: 480, damping: 28, delay: Math.min(i, 4) * 0.08 }}
+                className={cn("flex items-center gap-1.5 rounded-full px-3 py-1 text-xl font-semibold", latest ? "bg-signal/10 text-ink" : "bg-paper-sunk text-ink-soft")}
+              >
+                <Hand aria-hidden className={cn("size-4.5", latest && "text-signal")} strokeWidth={2.25} />
+                <span dir="auto">{s.gloss}</span>
+              </motion.li>
+            ))}
+          </ul>
+        )}
         <p className={cn(deaf && latest ? "text-[32px] leading-[1.3] font-semibold" : deaf ? "text-2xl leading-snug font-medium text-ink-soft" : "text-2xl leading-snug font-semibold")}>
-          {deaf && latest ? <WordReveal text={item.text} /> : item.text}
+          {deaf && latest ? <WordReveal text={item.text} delay={item.signs.length > 0 ? 0.15 + Math.min(item.signs.length, 4) * 0.08 : 0} /> : item.text}
         </p>
         {latest && item.uncertain.length > 0 && (
           <p className="mt-2 text-xl leading-snug text-ink-soft">

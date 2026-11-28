@@ -23,11 +23,17 @@ export type DeafPhase =
   | { kind: "review"; recognition: Recognition; picks: Record<number, string>; sendFailed: boolean }
   | { kind: "sending"; recognition: Recognition; picks: Record<number, string> }
   /** `after` is where the screen returns once the confirmation has been seen. */
-  | { kind: "sent"; text: string; after: DeafPhase }
+  | { kind: "sent"; text: string; signs: SentSign[]; after: DeafPhase }
   | { kind: "nothing" }
   | { kind: "worker_error"; code: WorkerErrorCode }
   | { kind: "model_unavailable" }
   | { kind: "lost" };
+
+/** One confirmed sign as it went into the translation (shown back to both people). */
+export interface SentSign {
+  glossId: string;
+  gloss: string;
+}
 
 export interface DeafState {
   phase: DeafPhase;
@@ -47,7 +53,7 @@ export type DeafEvent =
   | { type: "pick"; index: number; glossId: string }
   | { type: "send" }
   | { type: "send_failed" }
-  | { type: "sent"; text: string }
+  | { type: "sent"; text: string; signs: SentSign[] }
   | { type: "redo" }
   | { type: "sent_shown" }
   | { type: "lost" };
@@ -100,7 +106,7 @@ export function deafReducer(state: DeafState, event: DeafEvent): DeafState {
       if (phase.kind !== "sending") return state;
       return { ...state, phase: { kind: "review", recognition: phase.recognition, picks: phase.picks, sendFailed: true } };
     case "sent":
-      return { ...state, phase: { kind: "sent", text: event.text, after: returnPhase(phase) } };
+      return { ...state, phase: { kind: "sent", text: event.text, signs: event.signs, after: returnPhase(phase) } };
     case "sent_shown":
       return phase.kind === "sent" ? { ...state, phase: phase.after } : state;
     case "redo":

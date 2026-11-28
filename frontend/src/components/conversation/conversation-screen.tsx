@@ -74,7 +74,7 @@ function ActiveConversation({ conversation }: { conversation: Conversation }) {
         />
       </LangScope>
 
-      <LangScope lang={uiLang} as="section" className={cn("row-span-2 min-h-0 min-w-0", hearingTurn && "hidden")}>
+      <LangScope lang={uiLang} as="section" className={cn("turn-enter row-span-2 min-h-0 min-w-0", hearingTurn && "hidden")}>
         <DeafHeading />
         <DeafPanel
           model={model}
@@ -86,7 +86,7 @@ function ActiveConversation({ conversation }: { conversation: Conversation }) {
       </LangScope>
 
       {hearingTurn && (
-        <LangScope lang={conversation.outputLang} as="section" className="min-h-0 min-w-0">
+        <LangScope lang={conversation.outputLang} as="section" className="turn-enter min-h-0 min-w-0">
           <HearingHeading />
           <HearingPanel model={model} />
         </LangScope>

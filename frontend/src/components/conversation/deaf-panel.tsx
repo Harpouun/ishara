@@ -1,7 +1,7 @@
 "use client";
 
-import { Check, Hand, LoaderCircle, MessageSquareText, RotateCcw, Square, SunDim, VideoOff, WifiOff, X } from "lucide-react";
-import { Burst } from "@/components/motion/effects";
+import { ArrowDown, Check, Hand, LoaderCircle, MessageSquareText, Mic, RotateCcw, Square, SunDim, VideoOff, WifiOff, X } from "lucide-react";
+import { Burst, WordReveal } from "@/components/motion/effects";
 import { AnimatePresence, motion } from "motion/react";
 import { useEffect, useState, type ReactNode, type RefObject } from "react";
 import { IconButton } from "@/components/ui/icon-button";
@@ -12,9 +12,10 @@ import { cn } from "@/lib/utils";
 import { CameraStage } from "./camera-stage";
 import { ChipBar, PartialChips } from "./chip-bar";
 import { ClipPlayer } from "./clip-player";
-import { CAN_RECORD, type DeafPhase } from "./deaf-state";
+import { CAN_RECORD, mergeSegments, type DeafPhase, type SentSign } from "./deaf-state";
 import { PhraseGrid } from "./phrase-grid";
 import { SignRhythm } from "./sign-rhythm";
+import { SignTile } from "./sign-tile";
 import type { ConversationModel } from "./use-conversation";
 
 /*
@@ -25,7 +26,8 @@ import type { ConversationModel } from "./use-conversation";
 */
 
 const BLOCKED = new Set<DeafPhase["kind"]>(["camera_failed", "connect_failed", "model_unavailable", "lost"]);
-const BUSY = new Set<DeafPhase["kind"]>(["camera", "connecting", "waiting_worker", "reading"]);
+// "reading" is not here: after Stop the sheet rises at once with the signs read so far.
+const BUSY = new Set<DeafPhase["kind"]>(["camera", "connecting", "waiting_worker"]);
 
 export function DeafPanel({
   model,
@@ -46,8 +48,11 @@ export function DeafPanel({
   // A confirmation shown over a failed camera keeps the failure screen underneath it.
   const basePhase = phase.kind === "sent" ? phase.after : phase;
   const reviewing = phase.kind === "review" || phase.kind === "sending";
+  const readingSheet = phase.kind === "reading";
+  // A translated message stays on the deaf screen until the hand-over, so they see what was said for them.
+  const translated = phase.kind === "sent" && phase.signs.length > 0;
   const showingReply = reply !== null && reply.status !== "glossing" && CAN_RECORD.has(phase.kind);
-  const sheetOpen = phrasesOpen || reviewing || showingReply;
+  const sheetOpen = phrasesOpen || reviewing || readingSheet || translated || showingReply;
   const blocked = BLOCKED.has(basePhase.kind);
   const recording = phase.kind === "recording";
   // Pulse rings invite a first-time user to the shutter, then stay out of the way.
@@ -107,7 +112,7 @@ export function DeafPanel({
         </div>
       )}
 
-      <AnimatePresence>{phase.kind === "sent" && <SentBurst key="sent" text={phase.text} />}</AnimatePresence>
+      <AnimatePresence>{phase.kind === "sent" && !translated && <SentBurst key="sent" text={phase.text} />}</AnimatePresence>
 
       {blocked && <Blocked phase={basePhase} onRetryCamera={actions.retryCamera} onPhrases={() => setPhrasesOpen(true)} onEnd={onEnd} />}
 
@@ -147,7 +152,11 @@ export function DeafPanel({
             // The review cannot be swiped away: that would silently discard the signs. It has its own answers.
             onDismiss={phrasesOpen ? () => setPhrasesOpen(false) : showingReply ? actions.dismissReply : undefined}
           >
-            {phrasesOpen ? (
+            {readingSheet ? (
+              <ReadingSheet segments={phase.segments} />
+            ) : translated ? (
+              <Translated text={phase.text} signs={phase.signs} />
+            ) : phrasesOpen ? (
               <PhraseGrid
                 phrases={phrases}
                 onRetry={actions.loadPhrases}
@@ -314,6 +323,89 @@ function SentBurst({ text }: { text: string }) {
   );
 }
 
+/** A working status in the sheet: spinner plus a shimmering line, in the place the buttons will take. */
+function StatusLine({ label }: { label: string }) {
+  return (
+    <p role="status" className="flex h-[92px] items-center justify-center gap-3 text-xl font-semibold text-ink-soft">
+      <LoaderCircle aria-hidden className="size-6 animate-spin text-signal motion-reduce:animate-none" />
+      <span className="text-shimmer-ink">{label}</span>
+    </p>
+  );
+}
+
+/** Right after Stop: the signs read so far rise into the sheet while the last one is closed. */
+function ReadingSheet({ segments }: { segments: Parameters<typeof mergeSegments>[0] }) {
+  const t = useT();
+  const signs = mergeSegments(segments)?.signs ?? [];
+  return (
+    <section aria-label={t.signing.reading} className="flex flex-col gap-5">
+      <ol className="is-translating -mx-5 flex gap-3 overflow-x-auto px-6 pt-3 pb-2">
+        {signs.length > 0
+          ? signs.map((s, i) => (
+              <motion.li key={`${i}-${s.gloss_id}`} initial={{ opacity: 0, y: 24 }} animate={{ opacity: 1, y: 0 }} transition={{ type: "spring", stiffness: 420, damping: 30, delay: Math.min(i, 3) * 0.06 }}>
+                <span className="block rounded-[24px] p-1">
+                  <SignTile glossId={s.gloss_id} gloss={s.gloss} />
+                </span>
+              </motion.li>
+            ))
+          : [0, 1, 2].map((i) => (
+              <li key={i} className="p-1">
+                <span className="skeleton-shimmer block size-[min(26vw,7rem)] rounded-[20px]" />
+              </li>
+            ))}
+      </ol>
+      <StatusLine label={t.signing.reading} />
+    </section>
+  );
+}
+
+/** After Send: each sign is ticked, then the sentence writes itself; a bar shows the hand-over coming. */
+function Translated({ text, signs }: { text: string; signs: SentSign[] }) {
+  const t = useT();
+  const sentenceDelay = 0.25 + Math.min(signs.length, 4) * 0.12;
+  return (
+    <section role="status" aria-label={t.signing.translated} className="flex flex-col gap-4">
+      <p className="text-[15px] font-semibold tracking-wide text-ink-soft">{t.signing.translated}</p>
+      <ol className="-mx-5 flex gap-3 overflow-x-auto px-6 pb-1">
+        {signs.map((s, i) => (
+          <li key={`${i}-${s.glossId}`} className="relative p-1">
+            <SignTile glossId={s.glossId} gloss={s.gloss} size="sm" ring="picked" />
+            <motion.span
+              aria-hidden
+              initial={{ scale: 0, opacity: 0 }}
+              animate={{ scale: 1, opacity: 1 }}
+              transition={{ type: "spring", stiffness: 520, damping: 24, delay: 0.1 + Math.min(i, 4) * 0.12 }}
+              className="absolute -end-0.5 -top-0.5 grid size-7 place-items-center rounded-full border-[3px] border-paper bg-signal text-on-signal"
+            >
+              <Check className="size-3.5" strokeWidth={3.5} />
+            </motion.span>
+          </li>
+        ))}
+      </ol>
+      <motion.span aria-hidden initial={{ opacity: 0, y: -6 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: sentenceDelay - 0.15 }} className="mx-auto text-signal">
+        <ArrowDown className="size-7" strokeWidth={2.5} />
+      </motion.span>
+      <p className="rounded-3xl bg-surface px-5 py-4 text-[26px] leading-snug font-semibold text-ink shadow-card">
+        <WordReveal text={text} delay={sentenceDelay} />
+      </p>
+      <div className="flex items-center gap-3 pt-1">
+        <span aria-hidden className="grid size-10 shrink-0 place-items-center rounded-full bg-ink text-paper">
+          <Mic className="size-5" />
+        </span>
+        <span className="text-lg font-semibold text-ink">{t.signing.staffNext}</span>
+        <span aria-hidden className="relative h-1.5 flex-1 overflow-hidden rounded-full bg-paper-line">
+          <motion.span
+            className="absolute inset-y-0 start-0 rounded-full bg-signal"
+            initial={{ width: "0%" }}
+            animate={{ width: "100%" }}
+            transition={{ duration: TIMING.handoffMs / 1000, ease: "linear" }}
+          />
+        </span>
+      </div>
+    </section>
+  );
+}
+
 /** A bottom sheet over the dimmed camera, the way iOS presents a task without leaving the screen. */
 function Sheet({ children, onDismiss }: { children: ReactNode; onDismiss?: () => void }) {
   return (
@@ -394,29 +486,28 @@ function Review({ phase, model }: { phase: Extract<DeafPhase, { kind: "review" |
   const [choosing, setChoosing] = useState(false);
   return (
     <section aria-label={t.signing.reviewTitle} className="flex flex-col gap-5">
-      <ChipBar
-        recognition={phase.recognition}
-        picks={phase.picks}
-        disabled={sending}
-        onPick={(index, glossId) => model.dispatch({ type: "pick", index, glossId })}
-        onOpenChange={setChoosing}
-      />
+      <div className={cn(sending && "is-translating")}>
+        <ChipBar
+          recognition={phase.recognition}
+          picks={phase.picks}
+          disabled={sending}
+          onPick={(index, glossId) => model.dispatch({ type: "pick", index, glossId })}
+          onOpenChange={setChoosing}
+        />
+      </div>
       {phase.kind === "review" && phase.sendFailed && (
         <Notice kind="alert" className="shake">
           {t.errors.NETWORK}
         </Notice>
       )}
-      <div hidden={choosing} className="flex items-start justify-center gap-12 pt-1">
-        <IconButton icon={<RotateCcw className="size-9" strokeWidth={2.5} />} label={t.signing.redo} onClick={model.actions.redo} size="lg" disabled={sending} />
-        <IconButton
-          icon={sending ? <LoaderCircle className="size-10 animate-spin motion-reduce:animate-none" /> : <Check className="size-11" strokeWidth={3} />}
-          label={sending ? t.signing.sending : t.signing.send}
-          onClick={model.actions.send}
-          tone="signal"
-          size="lg"
-          disabled={sending}
-        />
-      </div>
+      {sending ? (
+        <StatusLine label={t.signing.translating} />
+      ) : (
+        <div hidden={choosing} className="flex items-start justify-center gap-12 pt-1">
+          <IconButton icon={<RotateCcw className="size-9" strokeWidth={2.5} />} label={t.signing.redo} onClick={model.actions.redo} size="lg" />
+          <IconButton icon={<Check className="size-11" strokeWidth={3} />} label={t.signing.send} onClick={model.actions.send} tone="signal" size="lg" />
+        </div>
+      )}
     </section>
   );
 }

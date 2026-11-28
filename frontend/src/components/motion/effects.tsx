@@ -13,7 +13,7 @@ const STEP_S = 0.06;
 const MAX_STEPS = 4;
 
 /** Word Stagger + Blur In: a new translated message settles word by word, like live captions. */
-export function WordReveal({ text, className }: { text: string; className?: string }) {
+export function WordReveal({ text, className, delay = 0 }: { text: string; className?: string; delay?: number }) {
   const reduce = useReducedMotion();
   if (reduce) return <span className={className}>{text}</span>;
   const words = text.split(/(\s+)/);
@@ -29,7 +29,7 @@ export function WordReveal({ text, className }: { text: string; className?: stri
             className="inline-block"
             initial={{ opacity: 0, filter: "blur(6px)", y: 6 }}
             animate={{ opacity: 1, filter: "blur(0px)", y: 0 }}
-            transition={{ duration: 0.42, delay: step * STEP_S, ease: [0.05, 0.7, 0.1, 1] }}
+            transition={{ duration: 0.42, delay: delay + step * STEP_S, ease: [0.05, 0.7, 0.1, 1] }}
           >
             {word}
           </motion.span>

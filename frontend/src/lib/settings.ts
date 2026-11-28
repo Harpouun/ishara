@@ -70,7 +70,14 @@ export const CLIPS = {
 export const TIMING = {
   /** Requests that answer faster than this show no loading state, so the screen does not flicker. */
   loadingDelayMs: 300,
-  sentConfirmationMs: 2_400,
+  /**
+   * After Send: the deaf person sees their signs turn into the sentence, then the screen hands over to
+   * the staff member. Phrases have no signs to show, so they hand over sooner.
+   */
+  handoffMs: 2_800,
+  phraseHandoffMs: 1_300,
+  /** The deaf view returns to its resting state just after the hand-over. */
+  sentConfirmationMs: 3_100,
   /** After Stop, how long to wait for the worker to close a sign that was still in progress. */
   readTimeoutMs: 4_000,
   /** Recordings stop on their own here: the worker keeps at most about 34 s (1024 frames) per segment. */

@@ -45,4 +45,6 @@ Ishara v1 recognises a limited vocabulary of isolated and chained signs. Fluent 
 ## Data credits
 
 - MSL dataset: Maarouf et al., 2025, Mendeley Data, doi:10.17632/85hhbtykrp, CC BY 4.0
-- MoSL dataset: Ben Zaid et al., 2025, Mendeley Data, doi:10.17632/23phgyt3mt, CC BY 4.0
+- MoSL dataset: Ben Zaid et al., 2025, Mendeley Data, doi:10.17632/23phgyt3mt, CC BY 4.0 (labels; videos not distributed)
+- Encoder pre-training landmarks: Hugging Face `danielelvs/{ksl,minds,ufop,include50}_mediapipe` (MIT), derived from KSL, MINDS-Libras, LIBRAS-UFOP and INCLUDE-50; source licences to be confirmed before public release
+- MediaPipe Holistic Landmarker model: Google, Apache 2.0

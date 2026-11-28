@@ -54,3 +54,20 @@ def test_upright_turns_clockwise_and_rejects_odd_angles():
     assert (upright(img, 0) == img).all()
     with pytest.raises(ValueError):
         upright(img, 45)
+
+
+def test_portrait_crop_gives_the_same_features_once_aspect_corrected():
+    """The central 9:16 crop of a 16:9 frame: x and z are re-measured against the narrower width, y is unchanged."""
+    from ishara.config import REFERENCE_ASPECT
+    from ishara.features.extract import to_reference_aspect
+
+    rng = np.random.default_rng(0)
+    landscape = np.stack([frame(True, rng) for _ in range(12)])
+    portrait_aspect = 9 / 16
+    width = portrait_aspect / REFERENCE_ASPECT
+    portrait = landscape.copy()
+    portrait[..., 0] = (landscape[..., 0] - (1 - width) / 2) / width
+    portrait[..., 2] = landscape[..., 2] / width
+    expected = features(to_reference_aspect(landscape, REFERENCE_ASPECT))
+    assert not np.allclose(features(portrait), expected, atol=1e-3)
+    assert np.allclose(features(to_reference_aspect(portrait, portrait_aspect)), expected, atol=1e-3)

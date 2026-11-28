@@ -4,6 +4,7 @@ from pathlib import Path
 
 import numpy as np
 
+from ishara.config import REFERENCE_ASPECT
 from ishara.features.layout import (
     FACE_POINTS,
     FACE_START,
@@ -28,6 +29,17 @@ def raw_from_holistic(result) -> np.ndarray:
     put(result.face_landmarks, FACE_POINTS, FACE_START)
     put(result.left_hand_landmarks, range(HAND_POINTS), LEFT_HAND_START)
     put(result.right_hand_landmarks, range(HAND_POINTS), RIGHT_HAND_START)
+    return out
+
+
+def to_reference_aspect(raw: np.ndarray, aspect: float) -> np.ndarray:
+    """Rescale y as if the frame had REFERENCE_ASPECT (width / height). MediaPipe x and y are fractions of frame width
+    and height, so body proportions depend on the frame's shape: a portrait phone frame squeezes them by (16/9)^2
+    against landscape video (6 of 12 sign clips right instead of 11, ai/reports section 5). x and z are unchanged."""
+    if not aspect > 0:
+        raise ValueError(f"frame aspect must be positive, got {aspect}")
+    out = raw.copy()
+    out[..., 1] *= REFERENCE_ASPECT / aspect
     return out
 
 
@@ -57,9 +69,12 @@ class HolisticExtractor:
         self._landmarker = vision.HolisticLandmarker.create_from_options(options)
 
     def __call__(self, rgb: np.ndarray, timestamp_ms: int, rotation_deg: int = 0) -> np.ndarray:
-        """rotation_deg: the frame's rotation metadata (LiveKit VideoFrame.rotation), applied before detection."""
-        image = self._mp.Image(image_format=self._mp.ImageFormat.SRGB, data=upright(rgb, rotation_deg))
-        return raw_from_holistic(self._landmarker.detect_for_video(image, timestamp_ms))
+        """rotation_deg: the frame's rotation metadata (LiveKit VideoFrame.rotation), applied before detection.
+        Returns landmarks in REFERENCE_ASPECT frame units (to_reference_aspect), whatever the frame's shape."""
+        frame = upright(rgb, rotation_deg)
+        image = self._mp.Image(image_format=self._mp.ImageFormat.SRGB, data=frame)
+        raw = raw_from_holistic(self._landmarker.detect_for_video(image, timestamp_ms))
+        return to_reference_aspect(raw, frame.shape[1] / frame.shape[0])
 
     def close(self) -> None:
         self._landmarker.close()

@@ -23,6 +23,9 @@ from ishara.features import FEATURE_DIM, features, resample
 DUPLICATE_COSINE = 0.995
 DUPLICATE_FRAMES = 32
 VALIDATION_SIGNERS = {"ksl": 4, "minds": 2, "ufop": 1}
+# The vocabulary whose measurable signs were forced into the test half when the split was fixed. Later vocabularies
+# do not move clips between halves, so every report and export compares on the same clips.
+SPLIT_VOCAB = Path(__file__).resolve().parents[3] / "configs" / "vocab-v1.json"
 
 
 @dataclass

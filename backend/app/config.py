@@ -1,0 +1,152 @@
+"""Every setting, limit and timeout of the API. Nothing else reads the environment."""
+
+from __future__ import annotations
+
+from datetime import timedelta
+from functools import lru_cache
+from pathlib import Path
+from typing import Annotated, Literal
+
+from pydantic import Field, HttpUrl, SecretStr, field_validator, model_validator
+from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
+
+APP_DIR = Path(__file__).resolve().parent
+REPO_ROOT = APP_DIR.parent.parent
+
+API_PREFIX = "/api/v1"
+
+# Request size limits (security.md, "Limits").
+MAX_BODY_BYTES = 256 * 1024
+ASR_MAX_AUDIO_BYTES = 2 * 1024 * 1024
+# Room for the multipart boundary, part headers and the lang field around the audio.
+ASR_MULTIPART_OVERHEAD_BYTES = 64 * 1024
+ASR_MAX_AUDIO_SECONDS = 30.0
+
+# LiveKit room policy (security.md, "Authentication & Authorization").
+LIVEKIT_TOKEN_TTL = timedelta(minutes=30)
+LIVEKIT_ROOM_PREFIX = "conv-"
+LIVEKIT_SESSION_PREFIX = "ses_"
+LIVEKIT_PARTICIPANT_PREFIX = "counter-"
+# The counter device and the inference worker; nobody else joins a conversation.
+LIVEKIT_MAX_PARTICIPANTS = 2
+LIVEKIT_EMPTY_TIMEOUT_S = 300
+LIVEKIT_PUBLISH_SOURCES = ("camera", "microphone")
+
+# vocab.json: index 0 is the CTC blank, index 1 is the false-start token, signs start at 2.
+VOCAB_FIRST_SIGN_INDEX = 2
+
+PROMPT_TRANSLATE = "translate_v1"
+PROMPT_GLOSS = "gloss_v1"
+# One retry after a failed or rejected LLM answer, then LLM_FAILED (api-contract.md).
+LLM_MAX_ATTEMPTS = 2
+LLM_MAX_OUTPUT_TOKENS = 2048
+
+AZURE_STT_API_VERSION = "2024-11-15"
+ELEVENLABS_BASE_URL = "https://api.elevenlabs.io"
+ELEVENLABS_OUTPUT_FORMAT = "mp3_44100_128"
+
+
+class Settings(BaseSettings):
+    model_config = SettingsConfigDict(env_file=".env", extra="ignore")
+
+    app_env: Literal["local", "dev", "prod"]
+    mock_providers: bool = False
+    cors_origins: Annotated[list[str], NoDecode]
+    log_level: Literal["DEBUG", "INFO", "WARNING", "ERROR"] = "INFO"
+    # Reverse proxies in front of the API that append to X-Forwarded-For (1 behind Azure
+    # Container Apps ingress). 0 trusts no header and keys rate limits on the socket address.
+    trusted_proxy_hops: int = Field(default=0, ge=0, le=3)
+    model_version: str | None = None
+
+    livekit_url: str | None = None
+    livekit_api_key: SecretStr | None = None
+    livekit_api_secret: SecretStr | None = None
+    livekit_agent_name: str | None = None
+
+    llm_provider: Literal["anthropic"] = "anthropic"
+    llm_model: str = "claude-haiku-5-5"
+    llm_effort: Literal["low", "medium", "high"] = "low"
+    anthropic_api_key: SecretStr | None = None
+
+    elevenlabs_api_key: SecretStr | None = None
+    elevenlabs_model: str = "eleven_multilingual_v2"
+    elevenlabs_voice_darija: str | None = None
+    elevenlabs_voice_arabic: str | None = None
+    elevenlabs_voice_french: str | None = None
+
+    azure_speech_key: SecretStr | None = None
+    azure_speech_region: str | None = None
+
+    clips_base_url: HttpUrl | None = None
+    vocab_url: HttpUrl | None = None
+
+    contracts_dir: Path = REPO_ROOT / "contracts"
+    prompts_dir: Path = APP_DIR / "prompts"
+    data_dir: Path = APP_DIR / "data"
+
+    llm_timeout_s: float = 10.0
+    stt_timeout_s: float = 15.0
+    tts_timeout_s: float = 10.0
+    livekit_timeout_s: float = 10.0
+    vocab_timeout_s: float = 10.0
+
+    rate_limit_sessions: str = "10/minute"
+    rate_limit_asr: str = "20/minute"
+    rate_limit_llm: str = "30/minute"
+    rate_limit_tts: str = "30/minute"
+    rate_limit_get: str = "120/minute"
+
+    @field_validator("cors_origins", mode="before")
+    @classmethod
+    def _split_origins(cls, value: object) -> object:
+        if isinstance(value, str):
+            return [origin.strip() for origin in value.split(",") if origin.strip()]
+        return value
+
+    @field_validator("cors_origins")
+    @classmethod
+    def _no_wildcard(cls, origins: list[str]) -> list[str]:
+        if not origins:
+            raise ValueError("CORS_ORIGINS must list at least one origin")
+        if any("*" in origin for origin in origins):
+            raise ValueError("CORS_ORIGINS must list exact origins, never a wildcard")
+        return origins
+
+    @model_validator(mode="after")
+    def _check_mode(self) -> Settings:
+        if self.mock_providers:
+            if self.app_env != "local":
+                raise ValueError("MOCK_PROVIDERS=1 is only allowed with APP_ENV=local")
+            return self
+        required = {
+            "LIVEKIT_URL": self.livekit_url,
+            "LIVEKIT_API_KEY": self.livekit_api_key,
+            "LIVEKIT_API_SECRET": self.livekit_api_secret,
+            "LIVEKIT_AGENT_NAME": self.livekit_agent_name,
+            "ANTHROPIC_API_KEY": self.anthropic_api_key,
+            "ELEVENLABS_API_KEY": self.elevenlabs_api_key,
+            "ELEVENLABS_VOICE_DARIJA": self.elevenlabs_voice_darija,
+            "ELEVENLABS_VOICE_ARABIC": self.elevenlabs_voice_arabic,
+            "ELEVENLABS_VOICE_FRENCH": self.elevenlabs_voice_french,
+            "AZURE_SPEECH_KEY": self.azure_speech_key,
+            "AZURE_SPEECH_REGION": self.azure_speech_region,
+            "CLIPS_BASE_URL": self.clips_base_url,
+            "VOCAB_URL": self.vocab_url,
+        }
+        missing = sorted(name for name, value in required.items() if not value)
+        if missing:
+            raise ValueError(f"missing settings for real providers: {', '.join(missing)}")
+        if not str(self.livekit_url).startswith("wss://"):
+            raise ValueError("LIVEKIT_URL must start with wss://")
+        if self.clips_base_url is not None and self.clips_base_url.scheme != "https":
+            raise ValueError("CLIPS_BASE_URL must be https")
+        return self
+
+    @property
+    def docs_enabled(self) -> bool:
+        return self.app_env != "prod"
+
+
+@lru_cache(maxsize=1)
+def get_settings() -> Settings:
+    return Settings()  # type: ignore[call-arg]

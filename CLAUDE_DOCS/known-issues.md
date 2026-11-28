@@ -20,6 +20,12 @@
 | 5 | Medium | **Clip library rights.** MSL clips were collected from online videos | `ai/`, `frontend/` | CC BY 4.0 credit in the app's About screen and README; check original sources before any public deployment beyond the demo |
 | 6 | Low | **Name overlap** with Isharatech (Cadi Ayyad) | pitch | Team kept "Ishara". The pitch acknowledges Isharatech by name |
 | 7 | Low | **Darija STT quality unknown** (Azure `ar-MA`) | `backend/` | Typed input is the fallback path in the UI |
+| 8 | High | **Fast transcription `ar-MA` not verified.** `/asr` uses Azure fast transcription (ADR-009); locale and region support are untested with a real key | `backend/app/services/stt.py` | The first call with the dev key settles it. Fallback: short-audio REST with ogg/opus |
+| 9 | High | **LLM prompts not written.** `/translate` and `/gloss` return `LLM_FAILED` (logged `prompt_missing`) until `backend/app/prompts/translate_v1.md` and `gloss_v1.md` exist. Mock mode is unaffected | `backend/app/prompts/` (Fatih) | Prompts follow the request format in `architecture.md`, "API implementation" |
+| 10 | Medium | **`vocab.json` shape assumed** as an array of `{"index","gloss_id","gloss"}` | `backend/app/services/vocab.py`, `ai/` export | Fatih to confirm or change the export; the API refuses to start on a mismatch |
+| 11 | Medium | **"Temperature 0" cannot be sent to Claude Haiku 5.5** (400 on non-default sampling); replaced by schema-constrained output (ADR-010) | `security.md`, `backend/CLAUDE.md` | Fatih to approve ADR-010 and update both rule lines |
+| 12 | Medium | **Browser token has `canSubscribe: false`** (minimum grant for counter mode); worker data messages are expected to arrive regardless | `backend/app/services/livekit.py` | Confirm `worker.ready` reaches the browser on the dev LiveKit project; if not, enable subscribe and record why |
+| 13 | Low | **`requirements.lock` was generated on Windows** and omits Linux-only extras such as `uvloop`; uvicorn falls back to asyncio | `backend/requirements.lock` | Regenerate on Linux in CI when the workflow lands |
 
 ---
 
@@ -54,5 +60,6 @@
 ---
 
 ## Change Log
+- 2026-11-28 02:10 UTC | Added #8 to #13 from the backend build (fast transcription locale, missing prompts, vocab shape, temperature, subscribe grant, lockfile platform) | Haroun (feat/be-api)
 - 2026-11-28 00:50 UTC | 30 fps rule clarified (measure, never hard min) | Fatih review
 - 2026-11-28 00:30 UTC | Initial issues, intentional decisions and deferred list from team decisions D1 to D15 | Fatih

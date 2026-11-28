@@ -1,0 +1,47 @@
+[
+  {
+    "id": "pharmacy",
+    "label": {
+      "darija": "الفارماسيان",
+      "arabic": "الصيدلية",
+      "french": "Pharmacie"
+    },
+    "icon": "pill"
+  },
+  {
+    "id": "hospital",
+    "label": {
+      "darija": "السبيطار",
+      "arabic": "المستشفى",
+      "french": "Hôpital"
+    },
+    "icon": "hospital"
+  },
+  {
+    "id": "bank",
+    "label": {
+      "darija": "البانكا",
+      "arabic": "البنك",
+      "french": "Banque"
+    },
+    "icon": "bank"
+  },
+  {
+    "id": "administration",
+    "label": {
+      "darija": "الإدارة",
+      "arabic": "الإدارة",
+      "french": "Administration"
+    },
+    "icon": "building"
+  },
+  {
+    "id": "police",
+    "label": {
+      "darija": "البوليس",
+      "arabic": "الشرطة",
+      "french": "Police"
+    },
+    "icon": "shield"
+  }
+]

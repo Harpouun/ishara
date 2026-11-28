@@ -1,13 +1,12 @@
 "use client";
 
-import { FlipVertical2, Power } from "lucide-react";
+import { FlipVertical2, Power, WifiOff } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useRef, useState } from "react";
 import { DemoBadge } from "@/components/app-header";
 import { Button } from "@/components/ui/button";
 import { PlaceIcon } from "@/components/ui/place-icon";
-import { Notice } from "@/components/ui/notice";
 import { LangScope, useLang, useT } from "@/lib/i18n/provider";
 import { useAppState, type Conversation } from "@/lib/state/app-state";
 import { useOnline } from "@/lib/use-online";
@@ -124,13 +123,14 @@ function ControlBar({
         </span>
       </div>
 
-      {!online && (
-        <Notice kind="offline" className="py-2 text-sm">
-          {t.offline}
-        </Notice>
-      )}
 
       <div className="flex shrink-0 items-center gap-2">
+        {!online && (
+          // An icon, not a sentence: the bar must stay one row and the deaf person may not read.
+          <span role="status" aria-label={t.offline} title={t.offline} className="grid size-12 place-items-center rounded-full bg-ink text-paper">
+            <WifiOff aria-hidden className="size-6" strokeWidth={2.25} />
+          </span>
+        )}
         <Button
           variant={faceAway ? "solid" : "outline"}
           aria-pressed={faceAway}

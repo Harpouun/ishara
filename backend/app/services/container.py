@@ -15,7 +15,7 @@ from app.schemas.common import OutputLang
 from app.services.catalog import Catalog
 from app.services.glossing import Glosser, LLMGlosser
 from app.services.livekit import LiveKitSessions, SessionProvider
-from app.services.llm import AnthropicLLM
+from app.services.llm import AnthropicLLM, LLMLimits
 from app.services.mock import (
     ContractExamples,
     MockGlosser,
@@ -83,6 +83,7 @@ async def build_services(settings: Settings) -> AsyncIterator[Services]:
         vocab = await fetch_vocabulary(http, str(settings.vocab_url), settings.vocab_timeout_s)
         prompts = PromptStore(settings.prompts_dir)
         llm = AnthropicLLM(llm_client, settings.llm_model, settings.llm_effort)
+        limits = LLMLimits(attempt_timeout_s=settings.llm_timeout_s, budget_s=settings.llm_budget_s)
 
         yield Services(
             catalog=catalog,
@@ -94,8 +95,8 @@ async def build_services(settings: Settings) -> AsyncIterator[Services]:
                 agent_name=str(settings.livekit_agent_name),
                 timeout_s=settings.livekit_timeout_s,
             ),
-            translator=LLMTranslator(llm, prompts, vocab),
-            glosser=LLMGlosser(llm, prompts, vocab, str(settings.clips_base_url)),
+            translator=LLMTranslator(llm, prompts, vocab, limits),
+            glosser=LLMGlosser(llm, prompts, vocab, str(settings.clips_base_url), limits),
             stt=AzureSTT(
                 http,
                 key=_secret(settings.azure_speech_key),

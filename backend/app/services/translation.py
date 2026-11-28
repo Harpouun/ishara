@@ -12,7 +12,7 @@ from app.config import PROMPT_TRANSLATE
 from app.errors import ApiError, ErrorCode
 from app.schemas.common import OutputLang
 from app.schemas.translate import MAX_TRANSLATION_CHARS, TranslateRequest, Translation
-from app.services.llm import LLMProvider, OutputRejectedError, generate_validated
+from app.services.llm import LLMLimits, LLMProvider, OutputRejectedError, generate_validated
 from app.services.prompts import PromptStore
 from app.services.vocab import Vocabulary
 
@@ -41,8 +41,11 @@ def numbers_in(text: str) -> set[str]:
 
 
 class LLMTranslator:
-    def __init__(self, provider: LLMProvider, prompts: PromptStore, vocab: Vocabulary) -> None:
+    def __init__(
+        self, provider: LLMProvider, prompts: PromptStore, vocab: Vocabulary, limits: LLMLimits
+    ) -> None:
         self._provider = provider
+        self._limits = limits
         self._prompts = prompts
         self._vocab = vocab
 
@@ -113,6 +116,7 @@ class LLMTranslator:
             data=data,
             output_model=TranslationDraft,
             validate=validate,
+            limits=self._limits,
         )
         return build_translation(draft, targets)
 

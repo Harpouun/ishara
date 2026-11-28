@@ -9,7 +9,7 @@ from pathlib import Path
 from pydantic import BaseModel
 
 from app.config import PROMPT_GLOSS, PROMPT_TRANSLATE
-from app.services.llm import LLMRequest, LLMUnavailableError
+from app.services.llm import LLMLimits, LLMRequest, LLMUnavailableError
 from app.services.prompts import PromptStore
 
 
@@ -26,6 +26,9 @@ class ScriptedLLM:
         if isinstance(answer, Exception):
             raise answer
         return answer if isinstance(answer, str) else json.dumps(answer, ensure_ascii=False)
+
+
+LIMITS = LLMLimits(attempt_timeout_s=10.0, budget_s=12.0)
 
 
 def unavailable() -> LLMUnavailableError:

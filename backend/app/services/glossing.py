@@ -9,6 +9,7 @@ from pydantic import BaseModel, ConfigDict
 from app.config import PROMPT_GLOSS
 from app.schemas.speech import GlossRequest, GlossResponse, GlossSign
 from app.services.llm import (
+    LLMLimits,
     LLMProvider,
     OutputRejectedError,
     generate_validated,
@@ -42,9 +43,15 @@ def clip_url(base_url: str, gloss_id: str) -> str:
 
 class LLMGlosser:
     def __init__(
-        self, provider: LLMProvider, prompts: PromptStore, vocab: Vocabulary, clips_base_url: str
+        self,
+        provider: LLMProvider,
+        prompts: PromptStore,
+        vocab: Vocabulary,
+        clips_base_url: str,
+        limits: LLMLimits,
     ) -> None:
         self._provider = provider
+        self._limits = limits
         self._prompts = prompts
         self._vocab = vocab
         self._clips_base_url = clips_base_url
@@ -92,6 +99,7 @@ class LLMGlosser:
             data=data,
             output_model=GlossDraft,
             validate=validate,
+            limits=self._limits,
         )
         return GlossResponse(
             text_display=text,

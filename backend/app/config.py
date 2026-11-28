@@ -40,6 +40,8 @@ PROMPT_GLOSS = "gloss_v1"
 # One retry after a failed or rejected LLM answer, then LLM_FAILED (api-contract.md).
 LLM_MAX_ATTEMPTS = 2
 LLM_MAX_OUTPUT_TOKENS = 2048
+# Below this, a retry inside the remaining budget cannot realistically return an answer.
+LLM_MIN_ATTEMPT_S = 2.0
 
 AZURE_STT_API_VERSION = "2024-11-15"
 ELEVENLABS_BASE_URL = "https://api.elevenlabs.io"
@@ -85,6 +87,8 @@ class Settings(BaseSettings):
     data_dir: Path = APP_DIR / "data"
 
     llm_timeout_s: float = 10.0
+    # All attempts of one /translate or /gloss call together; kept under the front end's 14 s.
+    llm_budget_s: float = 12.0
     stt_timeout_s: float = 15.0
     tts_timeout_s: float = 10.0
     livekit_timeout_s: float = 10.0

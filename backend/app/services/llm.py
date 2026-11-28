@@ -10,8 +10,10 @@ On a rejected answer the model's reply and the rejection reason are appended as 
 
 from __future__ import annotations
 
+import asyncio
 import json
 import logging
+import time
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from typing import Literal, Protocol, TypeVar
@@ -19,7 +21,7 @@ from typing import Literal, Protocol, TypeVar
 import anthropic
 from pydantic import BaseModel, ValidationError
 
-from app.config import LLM_MAX_ATTEMPTS, LLM_MAX_OUTPUT_TOKENS
+from app.config import LLM_MAX_ATTEMPTS, LLM_MAX_OUTPUT_TOKENS, LLM_MIN_ATTEMPT_S
 from app.errors import ApiError, ErrorCode
 from app.services.prompts import PromptMissingError, PromptStore
 
@@ -135,6 +137,13 @@ class AnthropicLLM:
         return text
 
 
+@dataclass(frozen=True)
+class LLMLimits:
+    attempt_timeout_s: float
+    budget_s: float
+    clock: Callable[[], float] = time.monotonic
+
+
 async def generate_validated(
     *,
     provider: LLMProvider,
@@ -144,8 +153,13 @@ async def generate_validated(
     data: str,
     output_model: type[M],
     validate: Callable[[M], None],
+    limits: LLMLimits,
 ) -> M:
-    """Ask, parse, validate; on any failure retry once with the reason, then LLM_FAILED."""
+    """Ask, parse, validate; on any failure retry once with the reason, then LLM_FAILED.
+
+    Every attempt runs inside one overall budget, so a slow first attempt cannot push the answer
+    past the client's own timeout.
+    """
     try:
         system = prompts.get(prompt_name)
     except PromptMissingError as exc:
@@ -154,11 +168,28 @@ async def generate_validated(
 
     turns: list[LLMTurn] = [LLMTurn("user", data)]
     reason = "unknown"
+    deadline = limits.clock() + limits.budget_s
     for attempt in range(1, LLM_MAX_ATTEMPTS + 1):
-        try:
-            raw = await provider.generate_json(
-                LLMRequest(system=system, turns=turns, reference=reference), output_model
+        remaining = deadline - limits.clock()
+        if remaining < LLM_MIN_ATTEMPT_S:
+            # A retry this short would only time out; fail now, before the client gives up.
+            logger.warning(
+                "llm_budget_exhausted",
+                extra={"attempt": attempt, "error_reason": reason, "prompt": prompt_name},
             )
+            break
+        try:
+            async with asyncio.timeout(min(limits.attempt_timeout_s, remaining)):
+                raw = await provider.generate_json(
+                    LLMRequest(system=system, turns=turns, reference=reference), output_model
+                )
+        except TimeoutError:
+            reason = "provider_timeout"
+            logger.warning(
+                "llm_attempt_failed",
+                extra={"attempt": attempt, "error_reason": reason, "prompt": prompt_name},
+            )
+            continue
         except LLMUnavailableError as exc:
             reason = exc.reason
             logger.warning(

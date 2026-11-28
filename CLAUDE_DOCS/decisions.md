@@ -76,7 +76,7 @@
 - **Alternatives:** An older model that accepts `temperature`.
 - **Status:** Proposed (Haroun). Needs Fatih's approval because it changes the LLM rule in `security.md` and `backend/CLAUDE.md`
 
-### ADR-011: Everything on Azure Container Apps in Spain Central
+### ADR-013: Everything on Azure Container Apps in Spain Central
 - **Date:** 2026-11-28
 - **Decision:** The API and the front end both run as Container Apps in one environment in `spaincentral` (`ishara-api-dev|prod`, `ishara-web-dev|prod`). The front end is the Next.js static export served by nginx (`infra/web/`). Images are built with Docker on the GitHub Actions runner, pushed to Azure Container Registry, and pulled by a managed identity (the subscription does not permit ACR Tasks, so `az acr build` is not available). GitHub Actions signs in to Azure with OIDC through a user-assigned managed identity with federated credentials (the university tenant does not allow app registrations). Speech lives in `germanywestcentral`, the nearest allowed region offering it. `infra/azure/provision.sh` creates everything.
 - **Why:** The Azure for Students subscription only allows `spaincentral`, `belgiumcentral`, `germanywestcentral`, `austriaeast` and `italynorth`, and Static Web Apps is offered in none of them. Container Apps with nginx keeps the CSP and Permissions-Policy headers `security.md` requires, scales to zero in dev, and puts both apps next to each other. Spain Central is the allowed region closest to Morocco and also offers Speech. ACR with a managed identity avoids a long-lived registry password that GitHub Container Registry would need for a private repo. OIDC avoids storing an Azure password in GitHub.
@@ -86,6 +86,6 @@
 ---
 
 ## Change Log
-- 2026-11-28 05:30 UTC | ADR-011: Container Apps in Spain Central for API and front end, ACR, OIDC | Haroun (feat/be-api)
+- 2026-11-28 05:30 UTC | ADR-013: Container Apps in Spain Central for API and front end, ACR, OIDC | Haroun (feat/be-api)
 - 2026-11-28 02:10 UTC | ADR-009 (Azure fast transcription), ADR-010 (schema-constrained output instead of temperature 0, proposed) | Haroun (feat/be-api)
 - 2026-11-28 00:30 UTC | ADR-001 to ADR-008 recorded from team decisions | Fatih

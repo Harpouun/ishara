@@ -112,7 +112,7 @@ frame (RGB, 30fps)
 
 ## Deployment
 
-Everything runs in resource group `ishara-rg`, region `spaincentral` (ADR-011). `infra/azure/provision.sh` creates it.
+Everything runs in resource group `ishara-rg`, region `spaincentral` (ADR-013). `infra/azure/provision.sh` creates it.
 
 | Component | Target | Deployed from |
 |---|---|---|

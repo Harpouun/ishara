@@ -118,7 +118,7 @@ Everything runs in resource group `ishara-rg`, region `spaincentral` (ADR-011). 
 |---|---|---|
 | Front end | Container App `ishara-web-dev` / `ishara-web-prod`: static export served by nginx (`infra/web/`) | `deploy` workflow: `dev` to dev, `main` to prod |
 | API | Container App `ishara-api-dev` / `ishara-api-prod` (`backend/Dockerfile`) | Same workflow |
-| Images | Azure Container Registry `isharaacr<suffix>`, built with `az acr build`, pulled by managed identity `ishara-acr-pull` | Tagged with the commit SHA |
+| Images | Azure Container Registry `isharaacr<suffix>`, built with Docker on the Actions runner (ACR Tasks are not permitted on Azure for Students), pulled by managed identity `ishara-acr-pull` | Tagged with the commit SHA |
 | Worker | Not deployed yet. Docker image; GPU host chosen by Fatih. CPU locally until then | |
 | LiveKit | LiveKit Cloud, one project per environment | Manual config |
 | Clips, models | Storage `isharastore<suffix>`: `clips/<gloss_id>.mp4`, `models/<version>/vocab.json` (public read) | Uploaded by `ai/` scripts; never by CI on pull requests |
@@ -126,7 +126,7 @@ Everything runs in resource group `ishara-rg`, region `spaincentral` (ADR-011). 
 
 **Pipeline** (`.github/workflows/`):
 - `ci` runs on every pull request and push: files under 5 MB, `contracts/validate.py`, back-end and front-end checks. It is the required status check.
-- `deploy` runs only after `ci` succeeds on a push to `dev` or `main`. It builds both images, rolls the apps to the new revision and checks `/api/v1/health`. Pull requests never get Azure credentials.
+- `deploy` runs only after `ci` succeeds on a push to `dev` or `main`. It builds both images with Docker, pushes them to the registry, rolls the apps to the new revision and checks `/api/v1/health`. Pull requests never get Azure credentials.
 - `release-model` (manual) points an API environment at `models/<version>/` by setting `MODEL_VERSION` and `VOCAB_URL`, then waits for `/health` to report the version. No code change or rebuild.
 
 Provider keys live only as Container Apps secrets. `dev` may mock providers that have no key yet (`MOCK_PROVIDERS`); `prod` refuses to start with any mock.

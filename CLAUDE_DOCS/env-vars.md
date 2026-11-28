@@ -10,8 +10,10 @@
 
 | Name | Required | Example | Notes |
 |---|---|---|---|
-| `NEXT_PUBLIC_API_URL` | yes | `https://ishara-api-dev.<region>.azurecontainerapps.io/api/v1` | API base. LiveKit URL comes from `POST /sessions`, not from env |
-| `NEXT_PUBLIC_APP_ENV` | no | `dev` | Shows an environment badge outside `prod` |
+| `NEXT_PUBLIC_API_URL` | yes (unless mock) | `https://ishara-api-dev.<region>.azurecontainerapps.io` | API **origin only**: the contract's paths already start with `/api/v1`, so a trailing `/api/v1` here would double it. LiveKit URL comes from `POST /sessions`, not from env. A non-mock build without it shows a configuration error instead of calling anything |
+| `NEXT_PUBLIC_CLIPS_BASE_URL` | yes (for clips) | `https://<account>.blob.core.windows.net/clips` | Public clip library, one `<gloss_id>.mp4` per gloss. Recognised signs are shown to the deaf person as these clips (they may not read). Same container as backend `CLIPS_BASE_URL` |
+| `NEXT_PUBLIC_MOCK` | no | `1` | `1` serves `contracts/examples.json` and simulates the worker (no API or LiveKit), and shows a "demo data" badge. Never set in production |
+| `NEXT_PUBLIC_APP_ENV` | no | `dev` | Environment name, `local` by default |
 
 ## backend/ (API)
 
@@ -84,6 +86,8 @@ The front end's `NEXT_PUBLIC_*` values are build arguments set by the `deploy` w
 - 2026-11-28 05:30 UTC | CI section: OIDC secrets and deploy variables; Static Web Apps token removed (ADR-013) | Haroun (feat/be-api)
 - 2026-11-28 04:00 UTC | Required variables listed per provider | Haroun (feat/be-api)
 - 2026-11-28 04:00 UTC | MOCK_PROVIDERS accepts a per-provider list | Haroun (feat/be-api)
+- 2026-11-28 03:30 UTC | frontend: added NEXT_PUBLIC_CLIPS_BASE_URL (recognised signs shown as clips, not words) | Zakaria
 - 2026-11-28 03:05 UTC | Added LLM_TIMEOUT_S and LLM_BUDGET_S | Haroun (feat/be-api)
 - 2026-11-28 02:10 UTC | Backend implemented: added MOCK_PROVIDERS, TRUSTED_PROXY_HOPS, MODEL_VERSION, LLM_EFFORT, CONTRACTS_DIR; documented startup checks | Haroun (feat/be-api)
+- 2026-11-28 02:10 UTC | frontend: NEXT_PUBLIC_API_URL is the API origin only (paths carry /api/v1); added NEXT_PUBLIC_MOCK | Zakaria (front-end scaffold)
 - 2026-11-28 00:30 UTC | Initial variable list from architecture | Fatih

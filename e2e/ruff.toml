@@ -1,0 +1,6 @@
+# Same rules as backend/, so the suite reads like the code it tests.
+line-length = 100
+target-version = "py311"
+
+[lint]
+select = ["E", "F", "W", "I", "B", "UP", "S", "RUF", "SIM"]

@@ -36,7 +36,7 @@ LIVEKIT_PUBLISH_SOURCES = ("camera", "microphone")
 # vocab.json: index 0 is the CTC blank, index 1 is the false-start token, signs start at 2.
 VOCAB_FIRST_SIGN_INDEX = 2
 
-PROMPT_TRANSLATE = "translate_v1"
+PROMPT_TRANSLATE = "translate_v2"
 PROMPT_GLOSS = "gloss_v1"
 # One retry after a failed or rejected LLM answer, then LLM_FAILED (api-contract.md).
 LLM_MAX_ATTEMPTS = 2

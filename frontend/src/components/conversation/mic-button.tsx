@@ -78,7 +78,7 @@ export function MicButton({
         aria-pressed={recording}
         aria-label={label}
         className={cn(
-          "relative grid size-20 place-items-center rounded-full @2xl/hearing:size-24 bg-signal text-on-signal select-none",
+          "relative grid size-20 place-items-center rounded-full bg-signal text-on-signal select-none",
           "transition-[transform,filter] duration-150 active:scale-95 disabled:opacity-45",
           recording && "live-ring scale-105",
         )}
@@ -107,7 +107,7 @@ export function MicButton({
         {label}
         {recording && secondsLeft !== null && <span className="ms-2 tabular-nums opacity-75">{t.hearing.secondsLeft(secondsLeft)}</span>}
       </p>
-      {!recording && !processing && <p className="hidden max-w-64 text-center text-2xl leading-tight text-paper-soft @3xl/hearing:block">{t.hearing.micTapHint}</p>}
+      
     </div>
   );
 }

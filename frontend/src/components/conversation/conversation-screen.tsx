@@ -4,10 +4,9 @@ import { FlipVertical2, Power } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useRef, useState } from "react";
-import { DemoBadge, Wordmark } from "@/components/app-header";
-import { SignerDots } from "@/components/signer-dots";
+import { DemoBadge } from "@/components/app-header";
 import { Button } from "@/components/ui/button";
-import { NamedIcon } from "@/components/ui/icon";
+import { PlaceIcon } from "@/components/ui/place-icon";
 import { Notice } from "@/components/ui/notice";
 import { LangScope, useLang, useT } from "@/lib/i18n/provider";
 import { useAppState, type Conversation } from "@/lib/state/app-state";
@@ -34,7 +33,6 @@ function NoSession() {
   const t = useT();
   return (
     <div className="flex max-w-md flex-col items-center gap-6 text-center">
-      <SignerDots still className="w-28 opacity-80" />
       <h1 className="text-display font-semibold">{t.conversation.noSession}</h1>
       <Link href="/" className="inline-flex min-h-14 items-center rounded-full bg-signal px-6 text-lg font-medium text-on-signal">
         {t.conversation.newConversation}
@@ -48,9 +46,8 @@ function ActiveConversation({ conversation }: { conversation: Conversation }) {
   const { uiLang, setConversation } = useAppState();
   const videoRef = useRef<HTMLVideoElement>(null);
   const model = useConversation(conversation, uiLang, videoRef);
-  // Facing away suits a phone or tablet lying flat on the counter (portrait). On a landscape screen both
-  // people usually look at it from the same side, so it starts upright; the toggle switches either way.
-  const [faceAway, setFaceAway] = useState(() => window.matchMedia("(orientation: portrait)").matches);
+  // The phone lies flat on the counter between the two people, so the staff half starts turned toward them.
+  const [faceAway, setFaceAway] = useState(true);
   const [phrasesOpen, setPhrasesOpen] = useState(false);
   const { close } = model.actions;
 
@@ -61,7 +58,7 @@ function ActiveConversation({ conversation }: { conversation: Conversation }) {
   }, [close, router, setConversation]);
 
   return (
-    <main className="grid h-dvh grid-rows-[minmax(0,0.8fr)_auto_minmax(0,1.2fr)] overflow-hidden bg-paper landscape:grid-cols-[minmax(0,1fr)_auto_minmax(0,1.15fr)] landscape:grid-rows-1">
+    <main className="grid h-dvh grid-rows-[minmax(0,0.8fr)_auto_minmax(0,1.2fr)] overflow-hidden bg-paper">
       <LangScope lang={conversation.outputLang} as="section" className={cn("min-h-0 min-w-0", faceAway && "face-away")}>
         <HearingHeading />
         <HearingPanel model={model} />
@@ -116,12 +113,11 @@ function ControlBar({
   const [confirming, setConfirming] = useState(false);
 
   return (
-    <div className="flex flex-wrap items-center justify-between gap-2 border-y-2 border-ink bg-paper px-3 py-2 landscape:h-full landscape:flex-col landscape:flex-nowrap landscape:justify-start landscape:border-x-2 landscape:border-y-0 landscape:py-4">
-      <div className="flex items-center gap-2 landscape:flex-col">
-        <Wordmark className="hidden text-base sm:inline landscape:hidden" />
-        <span className="inline-flex min-h-10 items-center gap-2 rounded-full bg-paper-sunk px-3 text-base font-medium">
-          <NamedIcon name={conversation.context.icon} className="size-5" />
-          {conversation.context.label[lang]}
+    <div className="flex items-center justify-between gap-2 border-y-2 border-ink bg-paper px-3 py-2">
+      <div className="flex min-w-0 items-center gap-2">
+                <span className="inline-flex min-h-12 min-w-0 items-center gap-2 rounded-full bg-paper-sunk py-1 ps-1 pe-3 text-base font-medium">
+          <PlaceIcon name={conversation.context.icon} className="size-10" />
+          <span className="truncate">{conversation.context.label[lang]}</span>
         </span>
         <span className="hidden sm:inline-flex">
           <DemoBadge />
@@ -129,12 +125,12 @@ function ControlBar({
       </div>
 
       {!online && (
-        <Notice kind="offline" className="order-last w-full py-2 text-sm landscape:order-none">
+        <Notice kind="offline" className="py-2 text-sm">
           {t.offline}
         </Notice>
       )}
 
-      <div className="flex items-center gap-2 landscape:mt-auto landscape:flex-col">
+      <div className="flex shrink-0 items-center gap-2">
         <Button
           variant={faceAway ? "solid" : "outline"}
           aria-pressed={faceAway}
@@ -146,7 +142,7 @@ function ControlBar({
           <FlipVertical2 aria-hidden className="size-5" />
         </Button>
         {confirming ? (
-          <div role="group" aria-label={t.conversation.endConfirm} className="flex items-center gap-2 landscape:flex-col">
+          <div role="group" aria-label={t.conversation.endConfirm} className="flex items-center gap-2">
             <span className="text-base font-medium">{t.conversation.endConfirm}</span>
             <Button variant="solid" onClick={onEnd}>
               {t.conversation.endYes}
@@ -170,7 +166,6 @@ function Expired({ onEnd }: { onEnd(): void }) {
   const t = useT();
   return (
     <div role="alertdialog" aria-labelledby="expired-title" className="flex max-w-md flex-col items-center gap-6 text-center">
-      <SignerDots still className="w-24 opacity-80" />
       <h2 id="expired-title" className="text-display font-semibold">
         {t.conversation.expired}
       </h2>

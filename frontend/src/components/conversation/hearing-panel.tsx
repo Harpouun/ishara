@@ -32,7 +32,7 @@ function TypingDots() {
   return (
     <span aria-hidden className="flex gap-1">
       {[0, 1, 2].map((i) => (
-        <span key={i} className="signer-dot size-2 rounded-full bg-paper-soft" style={{ animationDelay: `${i * 0.2}s` }} />
+        <span key={i} className="soft-pulse size-2 rounded-full bg-paper-soft" style={{ animationDelay: `${i * 0.2}s` }} />
       ))}
     </span>
   );
@@ -53,7 +53,7 @@ export function HearingPanel({ model }: { model: ConversationModel }) {
         aria-live="polite"
         // Focusable so a keyboard user can scroll a long message on a small screen.
         tabIndex={0}
-        className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto p-4 @2xl/hearing:p-7"
+        className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto p-4"
       >
         <h3 id="hearing-message" className="text-2xl font-medium text-paper-soft">
           {message?.kind === "phrase" ? t.hearing.fromPhrase : t.hearing.title}
@@ -109,7 +109,7 @@ export function HearingPanel({ model }: { model: ConversationModel }) {
         )}
       </section>
 
-      <section className="flex shrink-0 flex-col gap-3 border-t-2 border-ink-line px-4 py-3 @2xl/hearing:px-7 @2xl/hearing:py-5">
+      <section className="flex shrink-0 flex-col gap-3 border-t-2 border-ink-line px-4 py-3">
         {reply && (
           <p className="text-2xl">
             <span className="text-paper-soft">{t.hearing.youSaid} </span>
@@ -133,7 +133,7 @@ export function HearingPanel({ model }: { model: ConversationModel }) {
             }}
           />
         ) : (
-          <div className="flex items-center justify-between gap-3 @2xl/hearing:gap-6">
+          <div className="flex items-center justify-between gap-3">
             <Segmented<SpeechLang>
               legend={t.hearing.speechLang}
               hideLegend

@@ -21,6 +21,8 @@ Next.js (App Router, `output: 'export'`), TypeScript strict, Tailwind, `livekit-
 - No Next.js server features (no route handlers, server actions, middleware). Everything server-side lives in `backend/`.
 - All copy in Darija, MSA and French from one translations module. Arabic scripts render `dir="rtl"`. Never hardcode strings in components.
 - Accessibility is scored by the jury: every state change has a visual cue (and vibration where supported), never sound only; touch targets at least 48 px; text on the hearing side at least 24 px; WCAG AA contrast; works in portrait and landscape; keyboard reachable.
+- **Phone app only.** Design and test for a portrait phone (360 to 430 px wide). On a wider screen the app stays one centred phone-width column (`.app-shell`, max 480 px); there are no tablet, landscape or desktop layouts.
+- **The deaf person may not be able to read.** Nothing on their half may require reading or choosing written options: states are icons, the camera and its ring; recognised signs are clips of the sign (`SignTile`, from `NEXT_PUBLIC_CLIPS_BASE_URL`); actions are large icon buttons (check = send, circle arrow = sign again); places and phrases are large pictograms (`PlaceIcon`, real-world sign shapes and colours). Words appear only as small captions for people who read and as accessible names.
 - Counter mode: split screen, the hearing person's half rotated 180 degrees.
 - Show text before playing TTS audio. Doses and numbers always visible as text.
 - The phrase grid and its data are cached by the service worker and must work offline.

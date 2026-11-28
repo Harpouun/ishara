@@ -26,7 +26,7 @@
 ## Intentional Decisions: Do Not Change Without Explicit Instruction
 
 - **Recognition runs on the server, not on the phone.** Full-quality models, consistent results across cheap phones. Do not move MediaPipe or the recogniser into the browser.
-- **Camera: ask for 30 fps, accept 20 fps or more, measured, never a hard constraint.** Changed from a 30 fps floor after a live test: a working phone delivered 25 fps indoors and a laptop webcam 15 fps in dim light, and the MoSL training videos are themselves 25 fps. The browser asks for `ideal: 30`, tunes exposure and focus per device, measures the delivered rate after a warm-up, keeps the better of 720p and 480p, and shows the "device too slow" screen only below 20 fps. **AI: confirm the recogniser handles 20 to 30 fps input** (resample by timestamp if it assumes 30).
+- **Camera: ask for 30 fps, measure, block only a frozen camera.** Live tests: a phone delivered 25 fps indoors and a laptop webcam 15 fps in dim light (auto-exposure); the MoSL training videos are 25 fps. The browser asks for `ideal: 30`, tunes exposure and focus per device, measures the delivered rate after a warm-up, tries 720p, 480p and 360p (stopping as soon as a smaller size brings no gain) and keeps the best. Under 20 fps recording still works with a non-blocking "more light helps" hint; only under 10 fps does the "device too slow" screen appear. **AI: confirm the recogniser handles 10 to 30 fps input** (resample by timestamp if it assumes a fixed rate).
 - **No login, no accounts.** A counter interaction must start in seconds. Access is per-conversation LiveKit tokens.
 - **Nothing is stored.** No database, no recordings, no transcript logs. This is a product promise, not a missing feature.
 - **No QR entry.** Either person starts the conversation and picks the context in the app.
@@ -57,3 +57,4 @@
 - 2026-11-28 00:50 UTC | 30 fps rule clarified (measure, never hard min) | Fatih review
 - 2026-11-28 00:30 UTC | Initial issues, intentional decisions and deferred list from team decisions D1 to D15 | Fatih
 - 2026-11-28 02:45 UTC | Camera floor lowered from 30 to 20 fps (measured), after live phone tests; AI to confirm 20 to 30 fps input | Zakaria
+- 2026-11-28 UTC | Camera no longer blocks 10 to 20 fps (laptop webcam at 15 fps): recording allowed with a light hint; hard floor 10 fps; AI to confirm 10 to 30 fps input | Zakaria

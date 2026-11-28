@@ -1,6 +1,6 @@
 "use client";
 
-import { Check, Hand, LoaderCircle, MessageSquareText, RotateCcw, Square, VideoOff, WifiOff, X } from "lucide-react";
+import { Check, Hand, LoaderCircle, MessageSquareText, RotateCcw, Square, SunDim, VideoOff, WifiOff, X } from "lucide-react";
 import { Burst } from "@/components/motion/effects";
 import { AnimatePresence, motion } from "motion/react";
 import { useEffect, useState, type ReactNode, type RefObject } from "react";
@@ -66,9 +66,9 @@ export function DeafPanel({
         {!blocked && !sheetOpen && !recording && (quality || phase.kind === "nothing" || phase.kind === "worker_error") && (
           <ToastDrop key={quality ? `q-${quality.reason}` : phase.kind}>
             <GlassPill
-              icon={quality ? <Hand className="size-5" /> : <RotateCcw className="size-5" />}
+              icon={quality?.reason === "low_fps" || quality?.reason === "too_dark" ? <SunDim className="size-5" /> : quality ? <Hand className="size-5" /> : <RotateCcw className="size-5" />}
               label={quality ? t.signing.quality[quality.reason] : phase.kind === "nothing" ? t.signing.nothingRecognized : phase.kind === "worker_error" ? t.signing.workerError[phase.code] : ""}
-              detail={quality?.reason === "low_fps" && quality.fps !== undefined ? t.camera.tooSlowDetail(quality.fps, CAMERA.minFps) : undefined}
+              detail={quality?.reason === "low_fps" && quality.fps !== undefined ? t.camera.slowHint(quality.fps) : undefined}
             />
           </ToastDrop>
         )}

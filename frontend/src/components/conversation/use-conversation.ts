@@ -112,7 +112,7 @@ export function useConversation(conversation: Conversation, uiLang: Lang, videoR
         return;
       }
       stream = result.stream;
-      dispatch({ type: "camera_ok" });
+      dispatch({ type: "camera_ok", fps: result.fps });
       try {
         await link.connect(stream);
         if (!cancelled) dispatch({ type: "connected" });

@@ -36,7 +36,7 @@ def test_happy_path(tmp_path: Path) -> None:
     assert_matches("Translation", result.model_dump(exclude_none=True))
     assert result.uncertain == ["two_days"]
     assert llm.requests[0].turns[0].text.startswith("<context>pharmacy</context>")
-    assert llm.requests[0].system == "system prompt translate_v1"
+    assert llm.requests[0].system == "system prompt translate_v2"
 
 
 def test_prompt_uses_vocabulary_gloss_not_client_label(tmp_path: Path) -> None:

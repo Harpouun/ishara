@@ -18,7 +18,7 @@
 | Name | Required | Secret | Notes |
 |---|---|---|---|
 | `APP_ENV` | yes | no | `local`, `dev`, `prod`. `/docs` is served everywhere except `prod` |
-| `MOCK_PROVIDERS` | no | no | `1` mocks every provider from `contracts/examples.json`; a comma list of `livekit`, `llm`, `stt`, `tts` mocks only those and calls the others for real (e.g. `livekit,llm,tts` to test Azure Speech alone). Only accepted with `APP_ENV=local` |
+| `MOCK_PROVIDERS` | no | no | `1` mocks every provider from `contracts/examples.json`; a comma list of `livekit`, `llm`, `stt`, `tts` mocks only those and calls the others for real (e.g. `livekit,llm,tts` to test Azure Speech alone). Refused with `APP_ENV=prod` |
 | `CORS_ORIGINS` | yes | no | Comma-separated exact origins; a wildcard is rejected at startup |
 | `TRUSTED_PROXY_HOPS` | no | no | Proxies in front of the API that append to `X-Forwarded-For`. `1` on Azure Container Apps, `0` (default) locally. Rate limits key on the address this many hops from the right |
 | `MODEL_VERSION` | no | no | Reported by `GET /health`; same value as the worker's |
@@ -72,12 +72,15 @@ Provider variables are required only for providers that are not mocked: `livekit
 
 | Name | Notes |
 |---|---|
-| `AZURE_CLIENT_ID`, `AZURE_TENANT_ID`, `AZURE_SUBSCRIPTION_ID` | OIDC federated login for deploys |
-| `AZURE_STATIC_WEB_APPS_API_TOKEN` | SWA deploy token |
+| `AZURE_CLIENT_ID`, `AZURE_TENANT_ID`, `AZURE_SUBSCRIPTION_ID` | Secrets. OIDC federated login for deploys (identifiers, no password) |
+| `AZURE_RG`, `ACR_NAME`, `STORAGE_ACCOUNT`, `ACA_DOMAIN` | Variables. Printed by `infra/azure/provision.sh` |
+
+The front end's `NEXT_PUBLIC_*` values are build arguments set by the `deploy` workflow from these variables. API settings in Azure are Container Apps environment variables; secrets are Container Apps secrets referenced with `secretref:`.
 
 ---
 
 ## Change Log
+- 2026-11-28 05:30 UTC | CI section: OIDC secrets and deploy variables; Static Web Apps token removed (ADR-011) | Haroun (feat/be-api)
 - 2026-11-28 04:00 UTC | Required variables listed per provider | Haroun (feat/be-api)
 - 2026-11-28 04:00 UTC | MOCK_PROVIDERS accepts a per-provider list | Haroun (feat/be-api)
 - 2026-11-28 03:05 UTC | Added LLM_TIMEOUT_S and LLM_BUDGET_S | Haroun (feat/be-api)

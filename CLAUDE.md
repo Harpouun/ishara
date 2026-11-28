@@ -156,6 +156,7 @@ backend/       FastAPI API (Haroun). Holds all third-party keys
 worker/        LiveKit inference worker (Haroun plumbing, Fatih recognition)
 ai/            `ishara` package: features, models, data prep, train, eval, export (Fatih)
 contracts/     openapi.json (routes + data-channel messages), examples.json, validate.py (shared, contract first)
+infra/         Azure provisioning script and the front end's nginx image (Haroun)
 CLAUDE_DOCS/   reference docs for agents and reviewers
 docs/          pitch assets and diagrams
 .github/       CI workflows, PR template

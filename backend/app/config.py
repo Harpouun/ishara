@@ -145,8 +145,9 @@ class Settings(BaseSettings):
 
     @model_validator(mode="after")
     def _check_mode(self) -> Settings:
-        if self.mock_providers and self.app_env != "local":
-            raise ValueError("MOCK_PROVIDERS is only allowed with APP_ENV=local")
+        # The dev environment may run before every provider key exists; production never fakes.
+        if self.mock_providers and self.app_env == "prod":
+            raise ValueError("MOCK_PROVIDERS is not allowed with APP_ENV=prod")
         required: dict[str, object] = {}
         if self.is_real(Provider.livekit):
             required |= {

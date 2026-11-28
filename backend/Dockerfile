@@ -1,5 +1,13 @@
 # Build from the repo root so the contract is available to mock mode:
 #   docker build -f backend/Dockerfile -t ishara-api .
+#
+# requirements.lock pins the runtime dependencies for this image's platform. Regenerate it after
+# changing pyproject.toml dependencies (from backend/, any OS):
+#   python -c "import tomllib;print('\n'.join(tomllib.load(open('pyproject.toml','rb'))['project']['dependencies']))" > deps.txt
+#   pip install --dry-run --ignore-installed --only-binary=:all: --python-version 3.11 --implementation cp \
+#     --abi cp311 --platform manylinux2014_x86_64 --platform manylinux_2_28_x86_64 --report report.json -r deps.txt
+# then write report.json's "install" entries as name==version. Environment markers are evaluated on
+# the machine running pip, so the Linux-only uvloop extra is not pinned; uvicorn uses asyncio's loop.
 FROM python:3.11-slim AS runtime
 
 ENV PYTHONDONTWRITEBYTECODE=1 \

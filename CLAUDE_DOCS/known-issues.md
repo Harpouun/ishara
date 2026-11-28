@@ -27,7 +27,7 @@
 | 12 | Medium | **Browser token has `canSubscribe: false`** (minimum grant for counter mode); worker data messages are expected to arrive regardless | `backend/app/services/livekit.py` | Confirm `worker.ready` reaches the browser on the dev LiveKit project; if not, enable subscribe and record why |
 | 14 | Medium | **Dev runs LiveKit, the LLM and TTS as mocks** until their keys exist (`MOCK_PROVIDERS=livekit,llm,tts` on `ishara-api-dev`). Contexts, phrases and real Azure speech to text work; the camera flow cannot connect to LiveKit | Azure dev environment | Add each key as a Container Apps secret and drop it from `MOCK_PROVIDERS` |
 | 15 | Low | **`frontend/staticwebapp.config.json` is no longer used.** Its headers now live in `infra/web/security-headers.conf` (ADR-013) | `frontend/`, `infra/web/` | Zakaria to remove the file; header changes go in `infra/web/` |
-| 13 | Low | **`requirements.lock` was generated on Windows** and omits Linux-only extras such as `uvloop`; uvicorn falls back to asyncio | `backend/requirements.lock` | Regenerate on Linux in CI when the workflow lands |
+| 13 | Low | **`requirements.lock` omits `uvloop`.** It is resolved for Linux CPython 3.11 with pip `--platform`, but environment markers are evaluated on the machine running pip, so the Linux-only extra is skipped; uvicorn uses asyncio's loop | `backend/requirements.lock`, `backend/Dockerfile` | Resolve on a Linux runner if event-loop speed ever matters |
 
 ---
 

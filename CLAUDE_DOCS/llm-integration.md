@@ -10,8 +10,8 @@
 
 | Item | Where | Status |
 |---|---|---|
-| `translate_v1.md` | `backend/app/prompts/` | Missing. Until it exists, `/translate` returns `LLM_FAILED` (logged `prompt_missing`) |
-| `gloss_v1.md` | `backend/app/prompts/` | Missing. Same for `/gloss` |
+| `translate_v2.md` | `backend/app/prompts/` | Live. v2 forbids pain, illness and symptom words unless signed: v1 turned "head" alone into "My head hurts" on dev |
+| `gloss_v1.md` | `backend/app/prompts/` | Live |
 | `vocab.json` | Azure Blob, URL in the API's `VOCAB_URL` | Not exported yet. The API refuses to start without it when the LLM is real |
 | Sign clips | Azure Blob `clips/<gloss_id>.mp4`, base URL in `CLIPS_BASE_URL` | Not uploaded yet |
 | `MODEL_VERSION` | API and worker env | Same value in both, reported by `GET /health` |
@@ -129,4 +129,5 @@ Request bodies to start from: `translate.request` and `gloss.request` in `contra
 ---
 
 ## Change Log
+- 2026-11-28 20:15 UTC | translate_v2 replaces translate_v1 (no symptom unless signed); prompt status updated | Fatih (fix/ai-translate-no-symptoms)
 - 2026-11-28 04:30 UTC | Handoff written: deliverables, vocab.json shape, exact LLM request and response formats, validation rules, local test setup, open decisions | Haroun (feat/be-api)

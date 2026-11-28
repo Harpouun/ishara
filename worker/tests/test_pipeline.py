@@ -314,4 +314,3 @@ def test_capture_clock_never_goes_back_when_a_track_restarts():
     restarted = clock.seconds(100, received_s=1.6)
     assert restarted >= last
     assert clock.seconds(1_000_100, received_s=1.7) == pytest.approx(restarted + 1.0)
-

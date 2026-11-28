@@ -7,11 +7,13 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
     PIP_NO_CACHE_DIR=1 \
     PIP_DISABLE_PIP_VERSION_CHECK=1 \
-    DEVICE=cpu
+    DEVICE=cpu \
+    MPLCONFIGDIR=/tmp/matplotlib
 
-# MediaPipe pulls in OpenCV, which links against libGL and GLib even when nothing is drawn.
+# MediaPipe pulls in OpenCV, which links against libGL and GLib even when nothing is drawn, and its
+# tasks library links against EGL and GLES even on CPU.
 RUN apt-get update \
-    && apt-get install -y --no-install-recommends libgl1 libglib2.0-0 \
+    && apt-get install -y --no-install-recommends libgl1 libglib2.0-0 libegl1 libgles2 \
     && rm -rf /var/lib/apt/lists/*
 
 WORKDIR /srv
@@ -25,6 +27,9 @@ COPY ai/src ./ai/src
 COPY worker/pyproject.toml worker/__init__.py worker/__main__.py worker/agent.py \
      worker/config.py worker/messages.py worker/models.py worker/pipeline.py ./worker/
 RUN pip install --no-deps ./ai ./worker
+# MediaPipe loads its native library only when the first landmarker is created, so a missing system
+# library would otherwise surface on the first camera frame instead of failing the build.
+RUN python -c "from mediapipe.tasks.python.core import mediapipe_c_bindings as m; m.load_raw_library()"
 
 RUN useradd --system --uid 10001 --no-create-home ishara
 USER ishara

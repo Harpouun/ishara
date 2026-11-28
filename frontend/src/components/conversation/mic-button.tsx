@@ -4,6 +4,7 @@ import { Mic, Square } from "lucide-react";
 import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
 import { useT } from "@/lib/i18n/provider";
 import { AUDIO } from "@/lib/settings";
+import { EqualizerBars } from "@/components/motion/effects";
 import { cn } from "@/lib/utils";
 import type { Mic as MicState } from "./use-conversation";
 
@@ -102,7 +103,7 @@ export function MicButton({
             />
           </svg>
         )}
-        {recording && tapMode ? <Square aria-hidden className="size-10 fill-current" /> : <Mic aria-hidden className="size-11" strokeWidth={2.25} />}
+        {recording && tapMode ? <Square aria-hidden className="size-10 fill-current" /> : recording ? <EqualizerBars className="h-9 [&>span]:w-[5px]" /> : <Mic aria-hidden className="size-11" strokeWidth={2.25} />}
       </button>
       <p aria-live="polite" className="max-w-36 text-center text-2xl leading-tight font-medium">
         {label}

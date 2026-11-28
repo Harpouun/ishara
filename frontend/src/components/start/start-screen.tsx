@@ -235,7 +235,7 @@ function PlaceSkeleton({ visible }: { visible: boolean }) {
   return (
     <div className={cn("grid grid-cols-2 gap-3 transition-opacity", visible ? "opacity-100" : "opacity-0")} aria-hidden>
       {Array.from({ length: 4 }, (_, i) => (
-        <div key={i} className="min-h-40 animate-pulse rounded-tile bg-surface shadow-card" />
+        <div key={i} className="skeleton-shimmer min-h-40 rounded-tile shadow-card" />
       ))}
     </div>
   );

@@ -11,6 +11,7 @@ import type { SpeechLang } from "@/lib/api/types";
 import { useT } from "@/lib/i18n/provider";
 import { LIMITS } from "@/lib/settings";
 import { cn } from "@/lib/utils";
+import { WordReveal } from "@/components/motion/effects";
 import { MicButton } from "./mic-button";
 import type { ConversationModel, ThreadItem } from "./use-conversation";
 
@@ -82,9 +83,9 @@ export function HearingPanel({ model }: { model: ConversationModel }) {
           </div>
         )}
 
-        {mic.kind === "failed" && <Notice kind="alert" className="text-xl">{t.hearing.micFailed[mic.failure]}</Notice>}
+        {mic.kind === "failed" && <Notice kind="alert" className="shake text-xl">{t.hearing.micFailed[mic.failure]}</Notice>}
         {mic.kind === "api_failed" && (
-          <Notice kind="alert" className="text-xl">
+          <Notice kind="alert" className="shake text-xl">
             {t.errors[mic.error.code]}
             {mic.error.requestId && <span className="block text-sm text-ink-soft">{t.errors.requestId(mic.error.requestId)}</span>}
           </Notice>
@@ -164,8 +165,8 @@ function Bubble({
   return (
     <motion.div
       layout
-      initial={{ opacity: 0, y: 12, scale: 0.98 }}
-      animate={{ opacity: 1, y: 0, scale: 1 }}
+      initial={deaf ? { opacity: 0, y: 12, scale: 0.98 } : { opacity: 0, y: 28, x: 16, scale: 0.92 }}
+      animate={{ opacity: 1, y: 0, x: 0, scale: 1 }}
       transition={{ type: "spring", stiffness: 420, damping: 34 }}
       className={cn("flex items-end gap-2", deaf ? "self-start" : "self-end", deaf && latest ? "w-full" : "max-w-[88%]")}
     >
@@ -180,13 +181,13 @@ function Bubble({
         {item.kind === "phrase" && <p className="mb-1 text-base font-semibold text-ink-soft">{fromPhraseLabel}</p>}
         {item.kind === "glosses" && <p className="mb-1 text-base font-semibold text-alert">{glossNote}</p>}
         <p className={cn(deaf && latest ? "text-[32px] leading-[1.3] font-semibold" : deaf ? "text-2xl leading-snug font-medium text-ink-soft" : "text-2xl leading-snug font-semibold")}>
-          {item.text}
+          {deaf && latest ? <WordReveal text={item.text} /> : item.text}
         </p>
         {latest && item.uncertain.length > 0 && (
           <p className="mt-2 text-xl leading-snug text-ink-soft">
             {uncertainNote}{" "}
-            {item.uncertain.map((g) => (
-              <span key={g} className="me-2 font-semibold text-ink underline decoration-ink-soft decoration-dashed decoration-2 underline-offset-[6px]">
+            {item.uncertain.map((g, i) => (
+              <span key={g} className="marker me-2 font-semibold text-ink" style={{ "--marker-delay": `${450 + i * 120}ms` } as React.CSSProperties}>
                 {g}
               </span>
             ))}

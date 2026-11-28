@@ -2,7 +2,7 @@
 
 import { ArrowLeft, ArrowRight, Check } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import type { Recognition, RecognizedSign } from "@/lib/api/types";
 import { LANG_META } from "@/lib/i18n/languages";
 import { useLang, useT } from "@/lib/i18n/provider";
@@ -31,6 +31,9 @@ export function ChipBar({
   const t = useT();
   const lang = useLang();
   const [open, setOpen] = useState<number | null>(null);
+  // Play the recognised signs once, in order, so the message reads as a sentence; then all hold still.
+  const [seq, setSeq] = useState(0);
+  const advance = useCallback(() => setSeq((n) => n + 1), []);
   const openSign = recognition.signs.find((s) => s.index === open) ?? null;
   const Back = LANG_META[lang].dir === "rtl" ? ArrowRight : ArrowLeft;
 
@@ -54,7 +57,7 @@ export function ChipBar({
               </button>
               <p className="text-[15px] font-medium text-ink-soft">{t.signing.alternativesFor(openSign.gloss)}</p>
             </div>
-            <ul role="group" aria-label={t.signing.alternativesFor(openSign.gloss)} className="-mx-5 flex snap-x gap-3 overflow-x-auto px-5 pt-2 pb-1">
+            <ul role="group" aria-label={t.signing.alternativesFor(openSign.gloss)} className="-mx-5 flex snap-x scroll-px-6 gap-3 overflow-x-auto px-6 pt-3 pb-2">
               {[{ gloss: openSign.gloss, gloss_id: openSign.gloss_id }, ...openSign.alternatives].map((option) => {
                 const selected = option.gloss_id === (picks[openSign.index] ?? openSign.gloss_id);
                 return (
@@ -67,9 +70,9 @@ export function ChipBar({
                         onPick(openSign.index, option.gloss_id);
                         setOpen(null);
                       }}
-                      className={cn("relative rounded-[24px] p-1 transition-transform duration-150 active:scale-[0.96]", selected && "ring-[3px] ring-signal")}
+                      className="relative rounded-[24px] p-1 transition-transform duration-150 active:scale-[0.96]"
                     >
-                      <SignTile glossId={option.gloss_id} gloss={option.gloss} />
+                      <SignTile glossId={option.gloss_id} gloss={option.gloss} ring={selected ? "picked" : null} />
                       {selected && <Badge kind="check" />}
                     </button>
                   </li>
@@ -78,10 +81,17 @@ export function ChipBar({
             </ul>
           </motion.div>
         ) : (
-          <motion.ol key="signs" initial={{ opacity: 0, x: -24 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -24 }} transition={{ duration: 0.2 }} className="-mx-5 flex snap-x gap-3 overflow-x-auto px-5 pt-3 pb-1">
-            {recognition.signs.map((sign) => (
+          <motion.ol key="signs" initial={{ opacity: 0, x: -24 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -24 }} transition={{ duration: 0.2 }} className="-mx-5 flex snap-x scroll-px-6 gap-3 overflow-x-auto px-6 pt-3 pb-2">
+            {recognition.signs.map((sign, i) => (
               <li key={sign.index} className="snap-start">
-                <SignChoice sign={sign} pickedId={picks[sign.index] ?? sign.gloss_id} disabled={disabled} onOpen={() => setOpen(sign.index)} />
+                <SignChoice
+                  sign={sign}
+                  pickedId={picks[sign.index] ?? sign.gloss_id}
+                  disabled={disabled}
+                  playing={seq === i}
+                  onDone={advance}
+                  onOpen={() => setOpen(sign.index)}
+                />
               </li>
             ))}
           </motion.ol>
@@ -91,7 +101,21 @@ export function ChipBar({
   );
 }
 
-function SignChoice({ sign, pickedId, disabled, onOpen }: { sign: RecognizedSign; pickedId: string; disabled: boolean; onOpen(): void }) {
+function SignChoice({
+  sign,
+  pickedId,
+  disabled,
+  playing,
+  onDone,
+  onOpen,
+}: {
+  sign: RecognizedSign;
+  pickedId: string;
+  disabled: boolean;
+  playing: boolean;
+  onDone(): void;
+  onOpen(): void;
+}) {
   const t = useT();
   const options = [{ gloss: sign.gloss, gloss_id: sign.gloss_id }, ...sign.alternatives];
   const picked = options.find((o) => o.gloss_id === pickedId) ?? options[0];
@@ -106,13 +130,9 @@ function SignChoice({ sign, pickedId, disabled, onOpen }: { sign: RecognizedSign
       aria-haspopup={hasChoices ? "true" : undefined}
       aria-label={`${picked.gloss}${doubtful ? `. ${t.signing.uncertain}` : ""}`}
       onClick={onOpen}
-      className={cn(
-        "relative rounded-[24px] p-1 transition-transform duration-150 active:scale-[0.96] disabled:active:scale-100",
-        doubtful && "ring-[3px] ring-ink ring-offset-2 ring-offset-paper",
-        changed && "ring-[3px] ring-signal",
-      )}
+      className="relative rounded-[24px] p-1 transition-transform duration-150 active:scale-[0.96] disabled:active:scale-100"
     >
-      <SignTile glossId={picked.gloss_id} gloss={picked.gloss} />
+      <SignTile glossId={picked.gloss_id} gloss={picked.gloss} playing={playing} onDone={onDone} ring={doubtful ? "doubt" : changed ? "picked" : null} />
       {doubtful && <Badge kind="doubt" />}
       {changed && <Badge kind="check" />}
     </button>
@@ -129,7 +149,7 @@ function Badge({ kind }: { kind: "doubt" | "check" }) {
       animate={kind === "doubt" ? { scale: [1, 1.18, 1] } : { scale: 1, opacity: 1 }}
       transition={kind === "doubt" ? { duration: 0.45, delay: 0.35 } : { type: "spring", stiffness: 520, damping: 26 }}
       className={cn(
-        "absolute -end-1.5 -top-1.5 grid size-8 place-items-center rounded-full border-[3px] border-paper text-base font-black",
+        "absolute -end-0.5 -top-0.5 grid size-8 place-items-center rounded-full border-[3px] border-paper text-base font-black",
         kind === "doubt" ? "bg-ink text-paper" : "bg-signal text-on-signal",
       )}
     >

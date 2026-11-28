@@ -30,7 +30,7 @@ app/config.py          settings, rate limits, timeouts
 app/routers/           health, contexts, sessions, translate, tts, asr, gloss, phrases
 app/schemas/           Pydantic models mirroring the contract
 app/services/          livekit, llm, stt, tts providers
-app/prompts/           translate_v1.md, gloss_v1.md (Fatih)
+app/prompts/           translate_v2.md, gloss_v1.md (Fatih)
 app/data/              contexts.json, phrases/<context>.json
 tests/                 one test file per router: happy path + at least one failure
 ```

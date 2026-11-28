@@ -1,24 +1,9 @@
-import {
-  Building2,
-  CircleHelp,
-  Coins,
-  FileText,
-  Hospital,
-  Landmark,
-  Pencil,
-  Pill,
-  Shield,
-  TriangleAlert,
-  type LucideIcon,
-} from "lucide-react";
+import { CircleHelp, Coins, FileText, Pencil, Pill, TriangleAlert, type LucideIcon } from "lucide-react";
 
-// Icon names come from the API (contexts.json, phrases). Unknown names fall back instead of breaking the tile.
+// Phrase icon names come from the API (phrases/<context>.json); places use PlaceIcon. Unknown names fall
+// back instead of breaking the tile.
 const ICONS: Record<string, LucideIcon> = {
   pill: Pill,
-  hospital: Hospital,
-  bank: Landmark,
-  building: Building2,
-  shield: Shield,
   document: FileText,
   warning: TriangleAlert,
   coins: Coins,

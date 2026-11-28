@@ -33,7 +33,9 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
     // Darija is the default screen language; the app state updates lang and dir when it changes.
     <html lang="ar-MA" dir="rtl" className={readex.variable}>
       <body>
-        <AppStateProvider>{children}</AppStateProvider>
+        <AppStateProvider>
+          <div className="app-shell">{children}</div>
+        </AppStateProvider>
         <ServiceWorker />
       </body>
     </html>

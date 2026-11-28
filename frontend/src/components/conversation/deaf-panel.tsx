@@ -1,8 +1,8 @@
 "use client";
 
-import { Check, Hand, LoaderCircle, MessageSquareText, RotateCcw, Send, Video } from "lucide-react";
+import { Check, Hand, LoaderCircle, MessageSquareText, Play, RotateCcw, VideoOff, WifiOff, X } from "lucide-react";
 import { useState, type ReactNode, type RefObject } from "react";
-import { Button } from "@/components/ui/button";
+import { IconButton } from "@/components/ui/icon-button";
 import { Notice } from "@/components/ui/notice";
 import { useT } from "@/lib/i18n/provider";
 import { CAMERA, MOCK_MODE } from "@/lib/settings";
@@ -13,6 +13,11 @@ import { ClipPlayer } from "./clip-player";
 import type { DeafPhase } from "./deaf-state";
 import { PhraseGrid } from "./phrase-grid";
 import type { ConversationModel } from "./use-conversation";
+
+/*
+  The deaf person may not read. Every state on this half is carried by an icon, a clip or the camera
+  itself; the words under the icons are a small extra for people who read, never required.
+*/
 
 export function DeafPanel({
   model,
@@ -30,7 +35,11 @@ export function DeafPanel({
   const t = useT();
   const { deaf, reply, mic, phrases, actions } = model;
   const { phase, quality } = deaf;
-  const agentBusy = mic.kind === "recording" ? t.reply.agentSpeaking : mic.kind === "processing" || reply?.status === "glossing" ? t.reply.agentWriting : null;
+  const reviewing = phase.kind === "review" || phase.kind === "sending";
+  const showingReply = reply !== null && reply.status !== "glossing" && phase.kind !== "signing" && phase.kind !== "reading";
+  // When there is something to look at or choose, the camera steps back to a thumbnail.
+  const compact = phrasesOpen || reviewing || phase.kind === "camera_failed" || showingReply;
+  const agentBusy = mic.kind === "recording" || mic.kind === "processing" || reply?.status === "glossing";
 
   let content: ReactNode;
   if (phrasesOpen) {
@@ -45,46 +54,48 @@ export function DeafPanel({
         }}
       />
     );
-  } else if (phase.kind === "review" || phase.kind === "sending") {
+  } else if (reviewing) {
     content = <Review phase={phase} model={model} />;
-  } else if (reply && reply.status !== "glossing" && phase.kind !== "signing" && phase.kind !== "reading") {
+  } else if (showingReply && reply) {
     content =
       reply.status === "ready" && reply.gloss ? (
         <ClipPlayer gloss={reply.gloss} onClose={actions.dismissReply} />
       ) : (
         <section className="flex flex-col gap-3">
-          <h3 className="text-lg font-semibold">{t.reply.title}</h3>
           <p className="text-2xl font-medium">{reply.transcript}</p>
           <Notice>{t.reply.glossFailed}</Notice>
-          <Button variant="outline" className="self-start" onClick={actions.dismissReply}>
-            {t.reply.close}
-          </Button>
+          <IconButton icon={<X className="size-8" />} label={t.reply.close} onClick={actions.dismissReply} />
         </section>
       );
   } else {
     content = <Status phase={phase} onRetryCamera={actions.retryCamera} onPhrases={() => setPhrasesOpen(true)} onEnd={onEnd} />;
   }
 
-  const reviewing = phase.kind === "review" || phase.kind === "sending";
-  const showingReply = reply !== null && reply.status !== "glossing" && phase.kind !== "signing" && phase.kind !== "reading";
-  // When there is something to read or choose, the camera steps back to a thumbnail on small screens.
-  const compact =
-    phrasesOpen || reviewing || phase.kind === "camera_failed" || (reply !== null && reply.status !== "glossing");
-
   return (
-    <div className="@container/deaf h-full min-h-0">
     <div
       className={cn(
-        "grid h-full min-h-0 gap-4 p-4 @2xl/deaf:gap-6 @2xl/deaf:p-6",
-        compact
-          ? "grid-cols-[4.5rem_minmax(0,1fr)] @2xl/deaf:grid-cols-[minmax(8rem,28%)_minmax(0,1fr)]"
-          : // Phones: the camera takes the whole upper part, because seeing your hands in frame is the main task.
-            "grid-cols-1 grid-rows-[minmax(0,1fr)_auto] @2xl/deaf:grid-cols-[minmax(7rem,36%)_minmax(0,1fr)] @2xl/deaf:grid-rows-1",
+        "grid h-full min-h-0 grid-cols-[auto_minmax(0,1fr)] gap-3 p-4",
+        compact ? "grid-rows-[auto_minmax(0,1fr)_auto]" : "grid-rows-[minmax(0,1fr)_auto_auto]",
       )}
     >
-      <div className="flex min-h-0 flex-col gap-3">
+      {/* Always the same element, only resized: remounting the video would drop the live camera stream. */}
+      <div className={cn("flex min-h-0", compact ? "h-20 w-[3.75rem]" : "col-span-2")}>
         <CameraStage videoRef={videoRef} phase={phase.kind} fill={!compact} />
-        {quality && phase.kind !== "camera_failed" && (
+      </div>
+
+      {compact && (
+        <div className="flex min-w-0 items-center gap-3">
+          {agentBusy && <AgentBusy label={mic.kind === "recording" ? t.reply.agentSpeaking : t.reply.agentWriting} />}
+        </div>
+      )}
+
+      <div
+        aria-live="polite"
+        // Focusable so a keyboard user can scroll long content on a small screen.
+        tabIndex={0}
+        className={cn("col-span-2 flex min-h-0 flex-col gap-4 overflow-y-auto [&>*]:shrink-0", compact && "pb-2")}
+      >
+        {quality && !compact && (
           <Notice kind="alert" className="text-sm">
             {t.signing.quality[quality.reason]}
             {quality.reason === "low_fps" && quality.fps !== undefined && (
@@ -92,38 +103,32 @@ export function DeafPanel({
             )}
           </Notice>
         )}
+        {content}
+        {agentBusy && !compact && <AgentBusy label={mic.kind === "recording" ? t.reply.agentSpeaking : t.reply.agentWriting} />}
       </div>
 
-      <div className="flex min-h-0 flex-col gap-3">
-        <div aria-live="polite" tabIndex={0} className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto pb-3 [&>*]:shrink-0">
-          {content}
+      {!phrasesOpen && !reviewing && !showingReply && (
+        <div className="col-span-2 flex items-end justify-between gap-3">
+          <IconButton icon={<MessageSquareText className="size-8" />} label={t.phrases.open} onClick={() => setPhrasesOpen(true)} />
+          {MOCK_MODE && canSign(phase) && (
+            <IconButton icon={<Play className="size-8" />} label={t.signing.sample} onClick={actions.simulateSigning} tone="ghost" />
+          )}
         </div>
-        {agentBusy && !phrasesOpen && (
-          <p className="flex items-center gap-2 text-lg text-ink-soft" role="status">
-            <MessageSquareText aria-hidden className="size-5" />
-            {agentBusy}
-          </p>
-        )}
-        {!phrasesOpen && !reviewing && !showingReply && (
-          <div className="flex flex-wrap gap-2">
-            <Button variant="outline" size="lg" onClick={() => setPhrasesOpen(true)}>
-              <MessageSquareText aria-hidden className="size-5" />
-              {t.phrases.open}
-            </Button>
-            {MOCK_MODE && canSign(phase) && (
-              <Button variant="ghost" size="lg" onClick={actions.simulateSigning} className="underline underline-offset-4">
-                {t.signing.sample}
-              </Button>
-            )}
-          </div>
-        )}
-      </div>
-    </div>
+      )}
     </div>
   );
 }
 
 const canSign = (phase: DeafPhase) => ["ready", "nothing", "worker_error", "sent"].includes(phase.kind);
+
+function AgentBusy({ label }: { label: string }) {
+  return (
+    <p className="flex items-center gap-2 text-base text-ink-soft" role="status">
+      <MessageSquareText aria-hidden className="soft-pulse size-7 shrink-0" />
+      <span className="truncate">{label}</span>
+    </p>
+  );
+}
 
 function Status({
   phase,
@@ -139,79 +144,65 @@ function Status({
   const t = useT();
   switch (phase.kind) {
     case "camera":
-      return <Line icon={<Spinner />} title={t.camera.starting} />;
+      return <Line icon={<Spinner />} label={t.camera.starting} />;
+    case "connecting":
+      return <Line icon={<Spinner />} label={t.conversation.connecting} />;
+    case "waiting_worker":
+      return <Line icon={<Spinner />} label={t.signing.waitingWorker} />;
+    case "reading":
+      return <Line icon={<Spinner />} label={t.signing.reading} />;
+    case "ready":
+      return <Line icon={<Hand className="soft-pulse size-12 text-signal" strokeWidth={2} />} label={t.signing.ready} />;
+    case "signing":
+      return phase.partial ? <PartialChips recognition={phase.partial} /> : <Line icon={<Hand className="size-12 text-signal" strokeWidth={2} />} label={t.signing.active} />;
+    case "sent":
+      return (
+        <Line
+          icon={
+            <span className="grid size-14 place-items-center rounded-full bg-signal text-on-signal">
+              <Check className="size-9" strokeWidth={3} />
+            </span>
+          }
+          label={phase.text}
+        />
+      );
+    case "nothing":
+    case "worker_error":
+      return <Line icon={<RotateCcw className="size-12" strokeWidth={2.25} />} label={phase.kind === "nothing" ? t.signing.nothingRecognized : t.signing.workerError[phase.code]} />;
     case "camera_failed":
       return (
-        <div className="flex flex-col gap-3">
-          <Line icon={<Video aria-hidden className="size-8" />} title={t.camera.failed[phase.failure]} />
+        <div className="flex flex-col gap-4">
+          <Line icon={<VideoOff className="size-12" strokeWidth={2} />} label={t.camera.failed[phase.failure]} />
           {phase.failure === "too_slow" && phase.fps !== undefined && phase.fps > 0 && (
-            <p className="text-lg text-ink-soft">{t.camera.tooSlowDetail(phase.fps, CAMERA.targetFps)}</p>
+            <p className="text-base text-ink-soft">{t.camera.tooSlowDetail(phase.fps, CAMERA.targetFps)}</p>
           )}
-          <div className="flex flex-wrap gap-2">
-            <Button variant="signal" size="lg" onClick={onPhrases}>
-              {t.camera.usePhrases}
-            </Button>
+          <div className="flex gap-6">
+            <IconButton icon={<MessageSquareText className="size-9" />} label={t.camera.usePhrases} onClick={onPhrases} tone="signal" size="lg" />
             {phase.failure !== "no_camera" && phase.failure !== "insecure" && (
-              <Button variant="outline" size="lg" onClick={onRetryCamera}>
-                <RotateCcw aria-hidden className="size-5" />
-                {t.camera.retry}
-              </Button>
+              <IconButton icon={<RotateCcw className="size-9" />} label={t.camera.retry} onClick={onRetryCamera} size="lg" />
             )}
           </div>
         </div>
       );
-    case "connecting":
-      return <Line icon={<Spinner />} title={t.conversation.connecting} />;
     case "connect_failed":
       return (
-        <div className="flex flex-col gap-3">
-          <Line title={t.errors.LIVEKIT_FAILED} />
-          <Button variant="outline" size="lg" className="self-start" onClick={onRetryCamera}>
-            <RotateCcw aria-hidden className="size-5" />
-            {t.start.retry}
-          </Button>
+        <div className="flex flex-col gap-4">
+          <Line icon={<WifiOff className="size-12" strokeWidth={2} />} label={t.errors.LIVEKIT_FAILED} />
+          <IconButton icon={<RotateCcw className="size-9" />} label={t.start.retry} onClick={onRetryCamera} size="lg" />
         </div>
       );
-    case "waiting_worker":
-      return <Line icon={<Spinner />} title={t.signing.waitingWorker} />;
-    case "ready":
-      return <Line icon={<Hand aria-hidden className="size-9 text-signal" strokeWidth={2} />} title={t.signing.ready} hint={t.signing.readyHint} big />;
-    case "signing":
-      return (
-        <div className="flex flex-col gap-3">
-          <Line icon={<Hand aria-hidden className="size-9 text-signal" strokeWidth={2} />} title={t.signing.active} hint={t.signing.activeHint} big />
-          {phase.partial && <PartialChips recognition={phase.partial} />}
-        </div>
-      );
-    case "reading":
-      return <Line icon={<Spinner />} title={t.signing.reading} big />;
-    case "sent":
-      return (
-        <div className="flex flex-col gap-2">
-          <Line icon={<Check aria-hidden className="size-9" strokeWidth={2.5} />} title={t.signing.sent} big />
-          <p className="text-2xl">{phase.text}</p>
-        </div>
-      );
-    case "nothing":
-      return <Line title={t.signing.nothingRecognized} />;
-    case "worker_error":
-      return <Line title={t.signing.workerError[phase.code]} />;
     case "model_unavailable":
       return (
-        <div className="flex flex-col gap-3">
-          <Line title={t.signing.workerError.MODEL_LOAD_FAILED} />
-          <Button variant="signal" size="lg" className="self-start" onClick={onPhrases}>
-            {t.camera.usePhrases}
-          </Button>
+        <div className="flex flex-col gap-4">
+          <Line icon={<VideoOff className="size-12" strokeWidth={2} />} label={t.signing.workerError.MODEL_LOAD_FAILED} />
+          <IconButton icon={<MessageSquareText className="size-9" />} label={t.camera.usePhrases} onClick={onPhrases} tone="signal" size="lg" />
         </div>
       );
     case "lost":
       return (
-        <div className="flex flex-col gap-3">
-          <Line title={t.conversation.lost} />
-          <Button variant="solid" size="lg" className="self-start" onClick={onEnd}>
-            {t.conversation.newConversation}
-          </Button>
+        <div className="flex flex-col gap-4">
+          <Line icon={<WifiOff className="size-12" strokeWidth={2} />} label={t.conversation.lost} />
+          <IconButton icon={<RotateCcw className="size-9" />} label={t.conversation.newConversation} onClick={onEnd} tone="solid" size="lg" />
         </div>
       );
     case "review":
@@ -222,18 +213,11 @@ function Status({
 
 function Review({ phase, model }: { phase: Extract<DeafPhase, { kind: "review" | "sending" }>; model: ConversationModel }) {
   const t = useT();
-  // While a word's alternatives are open, the person is choosing, not sending: the actions step aside.
-  const [choosing, setChoosing] = useState(false);
   const sending = phase.kind === "sending";
-  const hasFalseStart = phase.recognition.removed.some((r) => r.reason === "false_start");
+  // While a sign's alternatives are open, the person is choosing, not sending: the actions step aside.
+  const [choosing, setChoosing] = useState(false);
   return (
-    <section aria-labelledby="review-title" className="flex min-h-full flex-col gap-4">
-      <div>
-        <h3 id="review-title" className="text-display mb-3 font-semibold">
-          {t.signing.reviewTitle}
-        </h3>
-        <p className="mt-1 text-lg text-ink-soft">{t.signing.reviewHint}</p>
-      </div>
+    <section aria-label={t.signing.reviewTitle} className="flex min-h-full flex-col gap-4">
       <ChipBar
         recognition={phase.recognition}
         picks={phase.picks}
@@ -241,35 +225,34 @@ function Review({ phase, model }: { phase: Extract<DeafPhase, { kind: "review" |
         onPick={(index, glossId) => model.dispatch({ type: "pick", index, glossId })}
         onOpenChange={setChoosing}
       />
-      {hasFalseStart && <p className="text-base text-ink-soft">{t.signing.removedFalseStart}</p>}
       {phase.kind === "review" && phase.sendFailed && <Notice kind="alert">{t.errors.NETWORK}</Notice>}
-      {/* Sticky so Send is always on screen, however many chips there are. */}
-      <div hidden={choosing} className="texture-paper sticky bottom-0 mt-auto flex flex-wrap gap-2 pt-3 pb-1">
-        <Button variant="signal" size="xl" disabled={sending} onClick={model.actions.send} className="flex-1 sm:flex-none">
-          {sending ? <Spinner /> : <Send aria-hidden className="size-6 rtl:-scale-x-100" strokeWidth={2.25} />}
-          {sending ? t.signing.sending : t.signing.send}
-        </Button>
-        <Button variant="outline" size="xl" disabled={sending} onClick={model.actions.redo} className="flex-1 sm:flex-none">
-          <RotateCcw aria-hidden className="size-6" />
-          {t.signing.redo}
-        </Button>
+      {/* Sticky so the two answers are always on screen: a check to send, a circle-arrow to sign again. */}
+      <div hidden={choosing} className="texture-paper sticky bottom-0 mt-auto flex items-start justify-center gap-10 pt-3 pb-1">
+        <IconButton
+          icon={sending ? <LoaderCircle className="size-10 animate-spin motion-reduce:animate-none" /> : <Check className="size-11" strokeWidth={3} />}
+          label={sending ? t.signing.sending : t.signing.send}
+          onClick={model.actions.send}
+          tone="signal"
+          size="lg"
+          disabled={sending}
+        />
+        <IconButton icon={<RotateCcw className="size-10" strokeWidth={2.5} />} label={t.signing.redo} onClick={model.actions.redo} size="lg" disabled={sending} />
       </div>
     </section>
   );
 }
 
-function Line({ icon, title, hint, big = false }: { icon?: ReactNode; title: string; hint?: string; big?: boolean }) {
+function Line({ icon, label }: { icon: ReactNode; label: string }) {
   return (
-    <div className="flex items-start gap-3">
-      {icon && <span className="mt-1 shrink-0">{icon}</span>}
-      <div>
-        <p className={big ? "text-display font-semibold" : "text-2xl font-medium"}>{title}</p>
-        {hint && <p className="mt-1 text-lg text-ink-soft">{hint}</p>}
-      </div>
+    <div className="flex items-center gap-4">
+      <span aria-hidden className="shrink-0">
+        {icon}
+      </span>
+      <p className="text-lg text-ink-soft">{label}</p>
     </div>
   );
 }
 
 function Spinner() {
-  return <LoaderCircle aria-hidden className="size-7 animate-spin motion-reduce:animate-none" />;
+  return <LoaderCircle className="size-12 animate-spin motion-reduce:animate-none" strokeWidth={2} />;
 }

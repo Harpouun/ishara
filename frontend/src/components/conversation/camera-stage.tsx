@@ -16,7 +16,7 @@ export function CameraStage({
 }: {
   videoRef: RefObject<HTMLVideoElement | null>;
   phase: DeafPhase["kind"];
-  /** Fill the available height on narrow screens instead of keeping a 3:4 box. */
+  /** Large camera that fills the free space; otherwise it fills a small thumbnail box. */
   fill?: boolean;
 }) {
   const t = useT();
@@ -28,7 +28,7 @@ export function CameraStage({
     <figure
       className={cn(
         "relative w-full overflow-hidden rounded-tile bg-ink transition-[box-shadow] duration-300",
-        fill ? "min-h-0 flex-1 @2xl/deaf:aspect-[3/4] @2xl/deaf:flex-none" : "aspect-[3/4]",
+        fill ? "min-h-0 flex-1" : "size-full",
         live && "live-ring ring-4 ring-signal",
         hidden && "hidden",
       )}
@@ -41,7 +41,7 @@ export function CameraStage({
         aria-label={t.camera.preview}
         className="size-full -scale-x-100 object-cover"
       />
-      {showGuide && <FrameGuide label={t.signing.frameGuide} />}
+      {showGuide && fill && <FrameGuide label={t.signing.frameGuide} />}
       {live && (
         <span className="absolute inset-x-0 bottom-0 flex items-center justify-center gap-2 bg-signal py-1.5 text-sm font-semibold text-on-signal">
           {t.signing.active}

@@ -1,13 +1,12 @@
 "use client";
 
-import { ArrowLeft, ArrowRight, Lock } from "lucide-react";
+import { ArrowLeft, ArrowRight, Check, Lock, MessageSquareText } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import { DemoBadge, Wordmark } from "@/components/app-header";
-import { SignerDots } from "@/components/signer-dots";
 import { Button } from "@/components/ui/button";
-import { NamedIcon } from "@/components/ui/icon";
 import { Notice } from "@/components/ui/notice";
+import { PlaceIcon } from "@/components/ui/place-icon";
 import { Segmented } from "@/components/ui/segmented";
 import { api, asApiError, type ApiError, type Context, type ContextId, type OutputLang } from "@/lib/api";
 import { LANG_META, LANGS, type Lang } from "@/lib/i18n/languages";
@@ -39,12 +38,11 @@ function Start({ uiLang, setUiLang }: { uiLang: Lang; setUiLang(lang: Lang): voi
 
   const [load, setLoad] = useState<Load>({ kind: "loading" });
   const [showSkeleton, setShowSkeleton] = useState(false);
+  const [attempt, setAttempt] = useState(0);
   const [contextId, setContextId] = useState<ContextId | null>(null);
   const [outputLang, setOutputLang] = useState<OutputLang>("darija");
   const [starting, setStarting] = useState(false);
   const [startError, setStartError] = useState<ApiError | null>(null);
-
-  const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
     if (CONFIG_MISSING) return;
@@ -69,7 +67,7 @@ function Start({ uiLang, setUiLang }: { uiLang: Lang; setUiLang(lang: Lang): voi
     return () => clearTimeout(id);
   }, [load.kind]);
 
-  const fetchContexts = useCallback(() => {
+  const retry = useCallback(() => {
     setShowSkeleton(false);
     setLoad({ kind: "loading" });
     setAttempt((n) => n + 1);
@@ -97,148 +95,129 @@ function Start({ uiLang, setUiLang }: { uiLang: Lang; setUiLang(lang: Lang): voi
   const Arrow = LANG_META[lang].dir === "rtl" ? ArrowLeft : ArrowRight;
 
   return (
-    <div className="mx-auto grid min-h-dvh max-w-6xl grid-rows-[auto_1fr_auto] gap-y-8 px-5 py-5 sm:px-8 lg:gap-y-12 lg:py-8">
-      <header className="flex flex-wrap items-center justify-between gap-4">
-        <div className="flex items-center gap-3">
-          <Wordmark className="text-xl" />
+    <div className="flex min-h-dvh flex-col">
+      <header className="flex flex-col gap-3 px-5 pt-5">
+        <div className="flex items-center justify-between gap-3">
+          <Wordmark className="text-lg" />
           <DemoBadge />
         </div>
-        <div className="w-full sm:w-auto sm:min-w-96">
-          <Segmented<Lang> legend={t.start.uiLanguage} hideLegend value={uiLang} options={languageOptions} onChange={setUiLang} />
-        </div>
+        <Segmented<Lang> legend={t.start.uiLanguage} hideLegend value={uiLang} options={languageOptions} onChange={setUiLang} />
       </header>
 
-      <div className="grid items-start gap-10 lg:grid-cols-[minmax(0,1fr)_minmax(0,22rem)] lg:gap-16">
-        <div className="flex min-w-0 flex-col gap-8">
-          <div className="flex flex-col gap-4">
-            <SignerDots className="h-28 w-auto self-start sm:h-40 lg:hidden" />
-            <div className="max-w-2xl">
-              <h1 className="text-hero font-semibold tracking-tight">{t.start.title}</h1>
-              <p className="mt-4 max-w-[60ch] text-xl text-ink-soft">{t.start.lead}</p>
-            </div>
-          </div>
+      <div className="flex flex-1 flex-col gap-6 px-5 pt-6 pb-4">
+        <h1 className="text-display font-semibold">{t.start.title}</h1>
 
-          {CONFIG_MISSING && <Notice kind="alert">{t.configMissing}</Notice>}
-          {!online && <Notice kind="offline">{t.offline}</Notice>}
+        {CONFIG_MISSING && <Notice kind="alert">{t.configMissing}</Notice>}
+        {!online && <Notice kind="offline">{t.offline}</Notice>}
 
-          <fieldset className="min-w-0">
-            <legend className="mb-3 text-lg font-medium">{t.start.contextLabel}</legend>
-            {load.kind === "failed" ? (
-              <Notice
-                kind="alert"
-                action={
-                  <Button variant="outline" onClick={fetchContexts}>
-                    {t.start.retry}
-                  </Button>
-                }
-              >
-                <p>{t.start.contextsFailed}</p>
-                <p className="text-ink-soft">{t.errors[load.error.code]}</p>
-              </Notice>
-            ) : load.kind === "loading" ? (
-              <ContextSkeleton visible={showSkeleton} />
-            ) : (
-              <div className="grid gap-2 sm:grid-cols-2">
-                {contexts.map((context) => (
-                  <ContextTile
-                    key={context.id}
-                    context={context}
-                    label={context.label[lang]}
-                    checked={context.id === contextId}
-                    onSelect={() => setContextId(context.id)}
-                  />
-                ))}
-              </div>
-            )}
-          </fieldset>
-
-          <div className="max-w-xl">
-            <Segmented<OutputLang> legend={t.start.outputLabel} value={outputLang} options={languageOptions} onChange={setOutputLang} />
-            <p className="mt-2 text-base text-ink-soft">{t.start.outputHint}</p>
-          </div>
-
-          {/* Pinned on phones so the action is always reachable without scrolling past every option. */}
-          <div className="texture-paper sticky bottom-0 z-10 -mx-5 flex flex-col gap-3 border-t border-paper-line px-5 pt-4 pb-4 sm:static sm:mx-0 sm:border-0 sm:bg-none sm:p-0">
-            <Button
-              variant="signal"
-              size="xl"
-              className="w-full text-lg whitespace-nowrap sm:w-auto sm:self-start sm:text-xl"
-              disabled={!chosen || starting || CONFIG_MISSING}
-              onClick={begin}
-              aria-describedby="privacy-line"
+        <fieldset className="min-w-0">
+          <legend className="sr-only">{t.start.contextLabel}</legend>
+          {load.kind === "failed" ? (
+            <Notice
+              kind="alert"
+              action={
+                <Button variant="outline" onClick={retry}>
+                  {t.start.retry}
+                </Button>
+              }
             >
-              {starting ? t.start.beginning : t.start.begin}
-              <Arrow aria-hidden className="size-6" strokeWidth={2.25} />
-            </Button>
-            {startError && (
-              <Notice kind="alert">
-                <p>{t.errors[startError.code]}</p>
-                {startError.requestId && <p className="text-sm text-ink-soft">{t.errors.requestId(startError.requestId)}</p>}
-              </Notice>
-            )}
-          </div>
+              <p>{t.start.contextsFailed}</p>
+              <p className="text-ink-soft">{t.errors[load.error.code]}</p>
+            </Notice>
+          ) : load.kind === "loading" ? (
+            <PlaceSkeleton visible={showSkeleton} />
+          ) : (
+            <div className="grid grid-cols-2 gap-3">
+              {contexts.map((context, i) => (
+                <PlaceTile
+                  key={context.id}
+                  context={context}
+                  label={context.label[lang]}
+                  checked={context.id === contextId}
+                  // An odd last tile spans the row, so no place looks smaller than the others.
+                  wide={contexts.length % 2 === 1 && i === contexts.length - 1}
+                  onSelect={() => setContextId(context.id)}
+                />
+              ))}
+            </div>
+          )}
+        </fieldset>
+
+        <div className="flex flex-col gap-2">
+          <p className="flex items-center gap-2 text-base font-medium">
+            <MessageSquareText aria-hidden className="size-5" />
+            {t.start.outputLabel}
+          </p>
+          <Segmented<OutputLang> legend={t.start.outputLabel} hideLegend value={outputLang} options={languageOptions} onChange={setOutputLang} />
         </div>
 
-        <aside className="hidden lg:block" aria-hidden>
-          <SignerDots className="w-full" />
-        </aside>
-      </div>
-
-      <footer className="grid gap-3 border-t-2 border-paper-line pt-5 text-base text-ink-soft sm:grid-cols-2 sm:gap-8">
-        <p id="privacy-line" className="flex items-start gap-2 text-ink">
+        <p className="flex items-start gap-2 text-base text-ink-soft">
           <Lock aria-hidden className="mt-1 size-4 shrink-0" strokeWidth={2.25} />
           {t.start.privacy}
         </p>
-        <div className="flex flex-col gap-2">
-          <p>{t.start.limits}</p>
-          <p className="text-sm" dir="ltr" lang="en">
-            {t.start.credits}
-          </p>
-        </div>
-      </footer>
+        <p className="text-base text-ink-soft">{t.start.limits}</p>
+        <p className="text-xs text-ink-soft" dir="ltr" lang="en">
+          {t.start.credits}
+        </p>
+      </div>
+
+      {/* Pinned so the action is always reachable with one thumb. */}
+      <div className="texture-paper sticky bottom-0 z-10 flex flex-col gap-3 border-t border-paper-line px-5 pt-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
+        {startError && (
+          <Notice kind="alert">
+            <p>{t.errors[startError.code]}</p>
+            {startError.requestId && <p className="text-sm text-ink-soft">{t.errors.requestId(startError.requestId)}</p>}
+          </Notice>
+        )}
+        <Button variant="signal" size="xl" className="w-full whitespace-nowrap" disabled={!chosen || starting || CONFIG_MISSING} onClick={begin}>
+          {starting ? t.start.beginning : t.start.begin}
+          <Arrow aria-hidden className="size-7" strokeWidth={2.5} />
+        </Button>
+      </div>
     </div>
   );
 }
 
-function ContextTile({
+function PlaceTile({
   context,
   label,
   checked,
+  wide,
   onSelect,
 }: {
   context: Context;
   label: string;
   checked: boolean;
+  wide: boolean;
   onSelect(): void;
 }) {
   return (
     <label
       className={cn(
-        "group flex min-h-16 cursor-pointer items-center gap-4 rounded-tile border-2 px-4 py-3 text-xl font-medium",
-        "transition-[background-color,border-color,transform] duration-150 active:scale-[0.99]",
+        "relative flex cursor-pointer items-center gap-3 rounded-tile border-[3px] bg-paper p-4",
+        "transition-[transform,border-color,background-color] duration-150 active:scale-[0.98]",
         "has-[:focus-visible]:outline-3 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-(--focus)",
-        checked ? "border-ink bg-ink text-paper" : "border-paper-edge bg-paper hover:border-ink",
+        wide ? "col-span-2 min-h-28 flex-row" : "min-h-40 flex-col justify-center text-center",
+        checked ? "border-ink bg-paper-sunk" : "border-paper-edge hover:border-ink",
       )}
     >
       <input type="radio" name="context" className="sr-only" value={context.id} checked={checked} onChange={onSelect} />
-      <NamedIcon name={context.icon} className="size-7 shrink-0" />
-      <span className="min-w-0 flex-1">{label}</span>
-      <span
-        aria-hidden
-        className={cn(
-          "size-4 shrink-0 rounded-full border-2 transition-colors",
-          checked ? "border-signal bg-signal" : "border-paper-edge group-hover:border-ink",
-        )}
-      />
+      <PlaceIcon name={context.icon} className={wide ? "size-20" : "size-24"} />
+      <span className="text-xl font-semibold">{label}</span>
+      {checked && (
+        <span aria-hidden className="absolute end-2 top-2 grid size-9 place-items-center rounded-full bg-signal text-on-signal">
+          <Check className="size-6" strokeWidth={3} />
+        </span>
+      )}
     </label>
   );
 }
 
-function ContextSkeleton({ visible }: { visible: boolean }) {
+function PlaceSkeleton({ visible }: { visible: boolean }) {
   return (
-    <div className={cn("grid gap-2 transition-opacity sm:grid-cols-2", visible ? "opacity-100" : "opacity-0")} aria-hidden>
+    <div className={cn("grid grid-cols-2 gap-3 transition-opacity", visible ? "opacity-100" : "opacity-0")} aria-hidden>
       {Array.from({ length: 4 }, (_, i) => (
-        <div key={i} className="min-h-16 animate-pulse rounded-tile bg-paper-sunk" />
+        <div key={i} className="min-h-40 animate-pulse rounded-tile bg-paper-sunk" />
       ))}
     </div>
   );

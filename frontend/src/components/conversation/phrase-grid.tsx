@@ -1,15 +1,18 @@
 "use client";
 
-import { X } from "lucide-react";
+import { RotateCcw, X } from "lucide-react";
 import { useEffect, useRef } from "react";
-import { Button } from "@/components/ui/button";
 import { NamedIcon } from "@/components/ui/icon";
+import { IconButton } from "@/components/ui/icon-button";
 import { Notice } from "@/components/ui/notice";
 import type { Phrase } from "@/lib/api/types";
 import { useLang, useT } from "@/lib/i18n/provider";
 import type { Phrases } from "./use-conversation";
 
-/** The fallback that always works: ready-made sentences, kept in memory and cached for offline use. */
+/**
+ * The fallback that always works: ready-made sentences, kept in memory and cached for offline use.
+ * Each one is a large pictogram first, so it can be chosen without reading; the sentence is a caption.
+ */
 export function PhraseGrid({
   phrases,
   onPick,
@@ -23,58 +26,44 @@ export function PhraseGrid({
 }) {
   const t = useT();
   const lang = useLang();
-  const headingRef = useRef<HTMLHeadingElement>(null);
+  const firstRef = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
-    headingRef.current?.focus();
+    firstRef.current?.focus();
     const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [onClose]);
+  }, [onClose, phrases.kind]);
 
   return (
-    <section aria-labelledby="phrases-title" className="flex min-h-0 flex-col gap-3">
-      <div className="flex items-start justify-between gap-2">
-        <div>
-          <h3 id="phrases-title" ref={headingRef} tabIndex={-1} className="text-xl font-semibold outline-none">
-            {t.phrases.title}
-          </h3>
-          <p className="text-base text-ink-soft">{t.phrases.hint}</p>
-        </div>
-        <Button variant="ghost" onClick={onClose} aria-label={t.phrases.close} className="size-12 shrink-0 px-0">
-          <X aria-hidden className="size-6" />
-        </Button>
-      </div>
-
+    <section aria-label={t.phrases.title} className="flex flex-col gap-4">
       {phrases.kind === "failed" && (
-        <Notice
-          kind="alert"
-          action={
-            <Button variant="outline" onClick={onRetry}>
-              {t.start.retry}
-            </Button>
-          }
-        >
-          {t.phrases.failed}
-        </Notice>
+        <Notice kind="alert">{t.phrases.failed}</Notice>
       )}
       {phrases.kind === "ready" && phrases.phrases.length === 0 && <Notice>{t.phrases.empty}</Notice>}
       {phrases.kind === "ready" && (
-        <ul className="grid gap-2 overflow-y-auto sm:grid-cols-2">
-          {phrases.phrases.map((phrase) => (
+        <ul className="grid grid-cols-2 gap-3">
+          {phrases.phrases.map((phrase, i) => (
             <li key={phrase.id}>
               <button
+                ref={i === 0 ? firstRef : undefined}
                 type="button"
                 onClick={() => onPick(phrase)}
-                className="flex min-h-16 w-full items-center gap-3 rounded-tile border-2 border-ink bg-paper px-4 py-3 text-start text-xl font-medium transition-[transform,background-color] duration-150 hover:bg-paper-sunk active:scale-[0.98]"
+                className="flex min-h-36 w-full flex-col items-center justify-center gap-2 rounded-tile border-[3px] border-ink bg-paper p-3 text-center transition-[transform,background-color] duration-150 hover:bg-paper-sunk active:scale-[0.97]"
               >
-                <NamedIcon name={phrase.icon} className="size-7 shrink-0" />
-                <span>{phrase[lang]}</span>
+                <span aria-hidden className="grid size-16 place-items-center rounded-full bg-ink text-paper">
+                  <NamedIcon name={phrase.icon} className="size-9" />
+                </span>
+                <span className="text-base leading-snug font-medium">{phrase[lang]}</span>
               </button>
             </li>
           ))}
         </ul>
       )}
+      <div className="flex justify-center gap-8">
+        {phrases.kind === "failed" && <IconButton icon={<RotateCcw className="size-8" />} label={t.start.retry} onClick={onRetry} />}
+        <IconButton icon={<X className="size-8" />} label={t.phrases.close} onClick={onClose} />
+      </div>
     </section>
   );
 }

@@ -13,6 +13,14 @@ export const CONFIG_MISSING = !MOCK_MODE && API_ORIGIN === "";
 
 export const APP_ENV = process.env.NEXT_PUBLIC_APP_ENV ?? "local";
 
+/**
+ * Public sign-clip library (Azure Blob `clips/`, one `<gloss_id>.mp4` per sign, see architecture.md).
+ * The deaf person may not read, so recognised signs are shown back as clips of the sign, not as words.
+ */
+const rawClipsUrl = process.env.NEXT_PUBLIC_CLIPS_BASE_URL ?? "";
+export const CLIPS_BASE_URL = rawClipsUrl.replace(/\/+$/, "");
+export const clipUrl = (glossId: string) => (CLIPS_BASE_URL ? `${CLIPS_BASE_URL}/${glossId}.mp4` : null);
+
 export const CAMERA = {
   /** Team minimum for recognition. Measured after the stream starts, never requested as a hard `min`. */
   targetFps: 30,

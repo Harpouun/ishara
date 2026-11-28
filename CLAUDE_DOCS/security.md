@@ -12,7 +12,7 @@ Ishara has no accounts and stores nothing, but every conversation can carry heal
 - **Python:** every request body, query and form field is a Pydantic v2 model with explicit types, `max_length` on strings, enums for languages and contexts. Failure returns 422 `VALIDATION_ERROR` in the contract error format.
 - **TypeScript:** API responses are typed from the OpenAPI schema; data-channel messages are parsed with zod before use. Unknown `type` values are dropped.
 - **Limits (DoS controls):** `/asr` audio max 2 MB and 30 s, MIME sniffed (webm/ogg/wav only); `/tts` text max 500 chars; `/gloss` text max 1,000 chars; recognition JSON max 200 signs; request body max 256 KB elsewhere.
-- **Worker:** segment buffer capped at 1024 frames; frames larger than 1920x1080 are downscaled; any track other than the session's `sign-cam` is ignored.
+- **Worker:** segment buffer capped at 1024 frames; frame queue capped at 2 (oldest dropped); frames go to `ishara.features` as received (it turns them upright and MediaPipe scales them to its own input size), so the worker never resizes them; any track other than the session's `sign-cam` is ignored.
 
 ---
 
@@ -156,4 +156,5 @@ Any change that adds a surface (accounts, stored conversations, stored user file
 ---
 
 ## Change Log
+- 2026-11-28 16:12 UTC | Worker input limits: frame downscaling removed (preprocessing lives only in ishara.features), bounded frame queue listed | Haroun (feat/wk-plumbing)
 - 2026-11-28 00:30 UTC | Initial security reference: privacy rules, LiveKit token model, LLM validation, OWASP Top 10:2025 and ASVS 5.0.0 mapping | Fatih

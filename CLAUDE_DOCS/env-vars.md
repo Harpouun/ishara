@@ -50,17 +50,19 @@ Provider variables are required only for providers that are not mocked: `livekit
 
 ## worker/
 
+Read only by `worker/config.py` (pydantic-settings, also from `worker/.env`). The worker refuses to start when a required value is missing or unsafe, and prints the field names only.
+
 | Name | Required | Secret | Notes |
 |---|---|---|---|
-| `LIVEKIT_URL` | yes | no | Same as backend |
+| `LIVEKIT_URL` | yes | no | Same as backend; must start with `wss://` |
 | `LIVEKIT_API_KEY` | yes | yes | |
 | `LIVEKIT_API_SECRET` | yes | yes | |
-| `LIVEKIT_AGENT_NAME` | yes | no | Must match backend |
-| `MODEL_BASE_URL` | yes | no | Public Blob container for `models/`; the worker downloads `<MODEL_BASE_URL>/<MODEL_VERSION>/{recogniser-<version>.onnx, vocab.json, manifest.json, holistic_landmarker.task}` |
-| `MODEL_VERSION` | yes | no | Current: `isolated-a-0.2`. Same value in API and worker; `ishara.recognise.Recogniser` loads the four files above |
-| `DEVICE` | yes | no | `cuda` or `cpu` |
-| `MIN_FPS` | no | no | Default 30 |
-| `LOG_LEVEL` | no | no | |
+| `LIVEKIT_AGENT_NAME` | yes | no | Must match backend: the worker registers for explicit dispatch under this name, so only rooms the API dispatches to get a worker. Letters, digits, `_`, `-` |
+| `MODEL_BASE_URL` | yes | no | Public Blob container for `models/`, `https://` only; the worker downloads `<MODEL_BASE_URL>/<MODEL_VERSION>/{manifest.json, vocab.json, recogniser-<version>.onnx, holistic_landmarker.task}` into a temporary directory deleted on exit |
+| `MODEL_VERSION` | yes | no | Current: `isolated-a-0.2`. Same value in API and worker. Must equal the manifest's `model_version`; lowercase letters, digits, `.`, `_`, `-` (part of the download URL) |
+| `DEVICE` | no | no | `cpu` (default, and the only option the Docker image supports) or `cuda` (needs an image with `onnxruntime-gpu`) |
+| `MIN_FPS` | no | no | Default 30. Below it (with a 5% tolerance for 29.x cameras), measured over 2 s of processed frames, the worker sends `quality.warning: low_fps` at most every 10 s |
+| `LOG_LEVEL` | no | no | `INFO` default; applies to the `ishara` loggers. LiveKit's own loggers follow `LIVEKIT_LOG_LEVEL` or `--log-level` |
 
 ## ai/ (local only)
 
@@ -82,6 +84,7 @@ The front end's `NEXT_PUBLIC_*` values are build arguments set by the `deploy` w
 ---
 
 ## Change Log
+- 2026-11-28 14:50 UTC | Worker table matches worker/config.py: validation rules, DEVICE optional with default cpu, MIN_FPS behaviour, LOG_LEVEL scope | Haroun (feat/wk-plumbing)
 - 2026-11-28 14:45 UTC | Current MODEL_VERSION isolated-a-0.2 | Fatih (feat/ai-recogniser)
 - 2026-11-28 13:45 UTC | Model folder layout under `MODEL_BASE_URL`, current `MODEL_VERSION`, `VOCAB_URL` and `CLIPS_BASE_URL` values, deploy script for the storage connection string | Fatih (feat/ai-recogniser)
 - 2026-11-28 05:30 UTC | CI section: OIDC secrets and deploy variables; Static Web Apps token removed (ADR-014) | Haroun (feat/be-api)

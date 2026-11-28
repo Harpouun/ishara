@@ -5,8 +5,8 @@ python -m ishara.export --run <run dir> --vocab configs/vocab-v1.json --version 
     --landmarker <holistic_landmarker.task>
 python -m ishara.export --check --run <run dir> --vocab configs/vocab-v1.json --out <dir>/<version>
     re-runs ONNX vs PyTorch parity on the test input of an existing export.
---references <name> (repeatable) adds enrolled clips from ishara.data.references to each sign's MSL clips; a vocabulary
-entry without "msl_gloss" relies on them alone.
+Reference clips per vocabulary entry: "msl_gloss" (MSL clips), "karsl_sign" (KArSL clips, ishara.data.karsl), and
+--references <name> (repeatable, enrolled clips from ishara.data.references, matched by gloss_id).
 """
 
 import argparse
@@ -36,20 +36,27 @@ CREDITS = [
     "MSL dataset: Maarouf et al., 2025, Mendeley Data, doi:10.17632/85hhbtykrp, CC BY 4.0 (reference clips)",
     "Encoder pre-training landmarks: Hugging Face danielelvs/{ksl,minds,ufop,include50}_mediapipe, derived from "
     "KSL, MINDS-Libras, LIBRAS-UFOP and INCLUDE-50 (source licences to confirm before public release)",
+    "KArSL-502 (Sidig et al., ACM TALLIP 2021), MediaPipe landmarks via Kaggle tfmohamedyahia/kars502-pose-75, "
+    "CC BY-SA 4.0 (reference clips of signs marked karsl)",
 ]
 
 
 def reference_clips(vocab_cfg: list[dict], references: list[str]) -> list[tuple[list[Clip], list[Clip]]]:
-    """(MSL clips, enrolled clips) per vocabulary sign, in vocabulary order."""
+    """(dataset clips from MSL or KArSL, enrolled clips) per vocabulary sign, in vocabulary order. One dataset per
+    sign: averaging two sign languages' versions of a word would match neither."""
     msl = load_packed("msl")
     glosses = [norm_gloss(c.label.split("::", 1)[1]) for c in msl]
+    karsl = load_packed("karsl") if any("karsl_sign" in v for v in vocab_cfg) else []
     enrolled = [c for name in references for c in load_packed(name)]
     out = []
     for v in vocab_cfg:
+        if "msl_gloss" in v and "karsl_sign" in v:
+            raise SystemExit(f"{v['gloss_id']}: give msl_gloss or karsl_sign, not both")
         own = [c for c, g in zip(msl, glosses, strict=True) if v.get("msl_gloss") and g == v["msl_gloss"]]
+        own += [c for c in karsl if "karsl_sign" in v and c.label.split("::", 1)[1] == str(v["karsl_sign"])]
         rec = [c for c in enrolled if c.label.split("::", 1)[1] == v["gloss_id"]]
         if not own and not rec:
-            raise SystemExit(f"no reference clip for {v['gloss_id']} (no MSL clip and no enrolled recording)")
+            raise SystemExit(f"no reference clip for {v['gloss_id']} (no dataset clip and no enrolled recording)")
         out.append((own, rec))
     return out
 
@@ -270,7 +277,7 @@ def main() -> None:
         "score_floor": floor,
         "rejection": rejection,
         "reference_clips_per_sign": {
-            v["gloss_id"]: {"msl": len(own), "enrolled": len(rec)}
+            v["gloss_id"]: {"karsl" if "karsl_sign" in v else "msl": len(own), "enrolled": len(rec)}
             for v, (own, rec) in zip(vocab_cfg, per_sign, strict=True)
         },
         "enrolled_references": {"datasets": a.references, "check": check},

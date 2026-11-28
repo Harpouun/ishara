@@ -42,7 +42,8 @@ export const mockApi: IsharaApi = {
 
   async createSession() {
     await wait();
-    return EX["sessions.response"].value;
+    // The example's expiry is a fixed date; a demo session must start fresh, like a real 30 minute token.
+    return { ...EX["sessions.response"].value, expires_at: new Date(Date.now() + MOCK_TIMING.sessionTtlMs).toISOString() };
   },
 
   async translate(recognition, _context, targets) {

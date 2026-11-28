@@ -1,38 +1,40 @@
 @import "tailwindcss";
 
 /*
-  Direction: paper and ink, one signal orange.
-  The deaf person's half is paper (#F2EEE5) with ink; the hearing half is ink with paper, so the two
-  readers never confuse whose side is whose. Orange means one thing everywhere: act now or live.
-  Contrast (WCAG): ink on paper 16.0:1, ink-soft on paper 8.2:1, ink on signal 5.95:1, signal on ink 5.95:1,
-  paper-soft on ink 11.1:1. Control borders use paper-edge (3.56:1 on paper) to meet the 3:1 non-text rule;
-  paper-line (1.6:1) is for decorative dividers only.
+  Direction: "a camera that speaks". The deaf person's turn is a full-bleed camera (dark, like every
+  camera app); the staff member's turn is a messenger thread on clean light surfaces (bright shops).
+  One break color, record-red #D7351F, means record / act / live everywhere.
+  Contrast (WCAG): ink on paper 17.5:1, ink-soft on paper 6.2:1, white on signal 4.75:1,
+  signal on dark 4.06:1 (UI), paper-soft on ink 8.2:1, paper-edge on paper 3.1:1 (control borders).
 */
 @theme {
-  --color-paper: #f2eee5;
-  --color-paper-sunk: #e6e0d3;
-  --color-paper-line: #c9c0ae;
-  --color-paper-edge: #857c6c;
-  --color-ink: #15130f;
-  --color-ink-raised: #24211b;
-  --color-ink-line: #4a453b;
-  --color-ink-soft: #4a453c;
-  --color-paper-soft: #cfc8b9;
-  --color-signal: #ff5a1f;
-  --color-on-signal: #15130f;
-  --color-alert: #9b1c1c;
-  --color-alert-on-ink: #ff9b8f;
+  --color-paper: #f4f4f6;
+  --color-paper-sunk: #e9e9ed;
+  --color-paper-line: #dadadf;
+  --color-paper-edge: #8a8a93;
+  --color-surface: #ffffff;
+  --color-ink: #0e0e11;
+  --color-ink-raised: #1e1e23;
+  --color-ink-line: #34343b;
+  --color-ink-soft: #5a5a63;
+  --color-paper-soft: #a8a8b2;
+  --color-signal: #d7351f;
+  --color-on-signal: #ffffff;
+  --color-alert: #b42318;
+  --color-alert-on-ink: #ff8a7a;
 
   --font-sans: var(--font-readex), ui-sans-serif, system-ui, sans-serif;
 
-  --text-hero: clamp(2.75rem, 1.6rem + 5vw, 5.5rem);
-  --text-hero--line-height: 1.02;
-  --text-display: clamp(1.75rem, 1.2rem + 2.4vw, 3rem);
-  --text-display--line-height: 1.15;
-  --text-message: clamp(1.75rem, 1.1rem + 3vw, 3.25rem);
-  --text-message--line-height: 1.3;
+  --text-hero: clamp(2.25rem, 1.6rem + 3vw, 2.75rem);
+  --text-hero--line-height: 1.08;
+  --text-display: clamp(1.625rem, 1.3rem + 1.6vw, 2rem);
+  --text-display--line-height: 1.2;
+  --text-message: clamp(1.625rem, 1.2rem + 2vw, 2.125rem);
+  --text-message--line-height: 1.35;
 
-  --radius-tile: 14px;
+  --radius-tile: 20px;
+  --shadow-card: 0 1px 2px rgb(14 14 17 / 0.05), 0 10px 28px -14px rgb(14 14 17 / 0.22);
+  --shadow-dock: 0 -1px 0 rgb(14 14 17 / 0.06), 0 -12px 32px -18px rgb(14 14 17 / 0.25);
   --ease-out-quint: cubic-bezier(0.22, 1, 0.36, 1);
 }
 
@@ -97,32 +99,12 @@
   line-height: 1.5;
 }
 
-/* Paper grain: static, drawn once, never animated, so it costs nothing on cheap phones. */
-.grain {
-  position: relative;
-  isolation: isolate;
-}
-.grain::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  pointer-events: none;
-  opacity: 0.09;
-  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='220' height='220'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 0.08  0 0 0 0 0.07  0 0 0 0 0.06  0 0 0 .9 0'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>");
-}
-/* The same grain as a plain background, for elements that must keep their own positioning (sticky bars). */
-.texture-paper {
-  background-color: var(--color-paper);
-  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='220' height='220'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 0.08  0 0 0 0 0.07  0 0 0 0 0.06  0 0 0 .081 0'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>");
-}
-.grain-ink::before {
-  opacity: 0.12;
-  mix-blend-mode: screen;
-  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='220' height='220'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='3' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 0.95  0 0 0 0 0.93  0 0 0 0 0.9  0 0 0 .55 0'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>");
+/* Selection and caret follow the palette instead of browser blue. */
+::selection {
+  background: color-mix(in oklab, var(--color-signal) 22%, transparent);
 }
 
-/* The live signing ring on the camera frame. */
+/* The live recording ring on the camera frame. */
 @keyframes live-pulse {
   0%, 100% { box-shadow: 0 0 0 0 color-mix(in oklab, var(--color-signal) 55%, transparent); }
   50% { box-shadow: 0 0 0 10px color-mix(in oklab, var(--color-signal) 0%, transparent); }

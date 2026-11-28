@@ -13,12 +13,13 @@ import { cn } from "@/lib/utils";
 import { DeafPanel } from "./deaf-panel";
 import { HearingPanel } from "./hearing-panel";
 import { useConversation, type View } from "./use-conversation";
+import { motion } from "motion/react";
 
 export function ConversationScreen() {
   const { conversation, uiLang } = useAppState();
   if (!conversation) {
     return (
-      <LangScope lang={uiLang} as="main" className="grain grid min-h-dvh place-items-center px-6">
+      <LangScope lang={uiLang} as="main" className="grid min-h-dvh place-items-center px-6">
         <NoSession />
       </LangScope>
     );
@@ -45,6 +46,7 @@ function ActiveConversation({ conversation }: { conversation: Conversation }) {
   const videoRef = useRef<HTMLVideoElement>(null);
   const model = useConversation(conversation, uiLang, videoRef);
   const [phrasesOpen, setPhrasesOpen] = useState(false);
+  const [confirmingEnd, setConfirmingEnd] = useState(false);
   const { close } = model.actions;
 
   const end = useCallback(() => {
@@ -58,20 +60,30 @@ function ActiveConversation({ conversation }: { conversation: Conversation }) {
   // One turn on screen at a time: the deaf person records, then the screen switches to the staff member
   // to read and reply, then back. The deaf view stays mounted while hidden so the live camera keeps running.
   return (
-    <main className="grid h-dvh grid-rows-[auto_minmax(0,1fr)] overflow-hidden bg-paper">
-      <LangScope lang={uiLang} className="min-w-0">
+    <main className="relative grid h-dvh grid-rows-[auto_minmax(0,1fr)] overflow-hidden bg-paper">
+      {/* On the deaf person's turn the bar floats over the camera; on the staff turn it is a light app bar. */}
+      <LangScope lang={uiLang} className={cn("z-20 min-w-0", !hearingTurn && "absolute inset-x-0 top-0")}>
         <PageTitle />
         <ControlBar
           conversation={conversation}
           hearingTurn={hearingTurn}
           onTurn={model.setView}
           onEnd={end}
+          confirming={confirmingEnd}
+          setConfirming={setConfirmingEnd}
         />
       </LangScope>
 
-      <LangScope lang={uiLang} as="section" className={cn("grain min-h-0 min-w-0", hearingTurn && "hidden")}>
+      <LangScope lang={uiLang} as="section" className={cn("row-span-2 min-h-0 min-w-0", hearingTurn && "hidden")}>
         <DeafHeading />
-        <DeafPanel model={model} videoRef={videoRef} phrasesOpen={phrasesOpen} setPhrasesOpen={setPhrasesOpen} onEnd={end} />
+        <DeafPanel
+          model={model}
+          videoRef={videoRef}
+          phrasesOpen={phrasesOpen}
+          setPhrasesOpen={setPhrasesOpen}
+          onEnd={end}
+          onEndRequest={() => setConfirmingEnd(true)}
+        />
       </LangScope>
 
       {hearingTurn && (
@@ -108,20 +120,23 @@ function ControlBar({
   hearingTurn,
   onTurn,
   onEnd,
+  confirming,
+  setConfirming,
 }: {
   conversation: Conversation;
   hearingTurn: boolean;
   onTurn(view: View): void;
   onEnd(): void;
+  confirming: boolean;
+  setConfirming(value: boolean): void;
 }) {
   const t = useT();
   const lang = useLang();
   const online = useOnline();
-  const [confirming, setConfirming] = useState(false);
 
   if (confirming) {
     return (
-      <div role="group" aria-label={t.conversation.endConfirm} className="flex min-h-16 items-center gap-2 border-b border-paper-line bg-paper px-3 py-2">
+      <div role="group" aria-label={t.conversation.endConfirm} className="flex min-h-16 items-center gap-2 bg-surface px-3 pt-[max(0.5rem,env(safe-area-inset-top))] pb-2 shadow-card">
         <span className="min-w-0 flex-1 text-base font-semibold">{t.conversation.endConfirm}</span>
         <Button variant="outline" onClick={() => setConfirming(false)} autoFocus>
           {t.conversation.endNo}
@@ -134,11 +149,22 @@ function ControlBar({
   }
 
   return (
-    <div className="flex min-h-16 items-center gap-2 border-b border-paper-line bg-paper px-3 py-2">
-      <span className="inline-flex min-h-12 min-w-0 flex-1 items-center gap-2 py-1 text-base font-semibold">
-        <PlaceIcon name={conversation.context.icon} className="size-10" />
+    <div
+      className={cn(
+        "flex min-h-16 items-center gap-2 px-3 pt-[max(0.5rem,env(safe-area-inset-top))] pb-2",
+        hearingTurn ? "bg-paper/90 shadow-[0_1px_0_var(--color-paper-line)] backdrop-blur-xl" : "text-white",
+      )}
+    >
+      <span
+        className={cn(
+          "inline-flex min-h-12 min-w-0 items-center gap-2 rounded-full py-1 ps-1 pe-3.5 text-base font-semibold",
+          hearingTurn ? "bg-surface shadow-card" : "bg-black/35 ring-1 ring-white/20 backdrop-blur-md",
+        )}
+      >
+        <PlaceIcon name={conversation.context.icon} className="size-9" />
         <span className="truncate">{conversation.context.label[lang]}</span>
       </span>
+      <span className="flex-1" />
       {!online && (
         // An icon, not a sentence: the bar must stay one row and the deaf person may not read.
         <span role="status" aria-label={t.offline} title={t.offline} className="grid size-10 shrink-0 place-items-center rounded-full bg-ink text-paper">
@@ -146,9 +172,21 @@ function ControlBar({
         </span>
       )}
       <TurnSwitch hearingTurn={hearingTurn} onTurn={onTurn} label={t.conversation.switchTurn} deafLabel={t.conversation.deafSide} hearingLabel={t.conversation.hearingSide} />
-      <Button variant="ghost" onClick={() => setConfirming(true)} aria-label={t.conversation.end} title={t.conversation.end} className="size-12 shrink-0 px-0">
-        <Power aria-hidden className="size-6" />
-      </Button>
+      {/* On the deaf person's turn, End sits in the camera's bottom bar instead, away from the turn switch. */}
+      {hearingTurn && (
+      <button
+        type="button"
+        onClick={() => setConfirming(true)}
+        aria-label={t.conversation.end}
+        title={t.conversation.end}
+        className={cn(
+          "grid size-12 shrink-0 place-items-center rounded-full transition-transform duration-150 active:scale-95",
+          hearingTurn ? "bg-surface shadow-card" : "bg-black/35 ring-1 ring-white/20 backdrop-blur-md",
+        )}
+      >
+        <Power aria-hidden className="size-5.5" strokeWidth={2.25} />
+      </button>
+      )}
     </div>
   );
 }
@@ -172,7 +210,11 @@ function TurnSwitch({
     { view: "hearing" as const, active: hearingTurn, icon: Mic, name: hearingLabel },
   ];
   return (
-    <div role="radiogroup" aria-label={label} className="flex shrink-0 gap-1 rounded-full bg-paper-sunk p-1">
+    <div
+      role="radiogroup"
+      aria-label={label}
+      className={cn("flex shrink-0 gap-1 rounded-full p-1", hearingTurn ? "bg-paper-sunk" : "bg-black/35 ring-1 ring-white/20 backdrop-blur-md")}
+    >
       {options.map(({ view, active, icon: Icon, name }) => (
         <button
           key={view}
@@ -182,12 +224,17 @@ function TurnSwitch({
           aria-label={name}
           title={name}
           onClick={() => onTurn(view)}
-          className={cn(
-            "grid size-11 place-items-center rounded-full transition-[background-color,color] duration-150",
-            active ? "bg-ink text-paper" : "text-ink hover:bg-paper-line/50",
-          )}
+          className={cn("relative grid size-11 place-items-center rounded-full", active ? "text-ink" : hearingTurn ? "text-ink-soft" : "text-white")}
         >
-          <Icon aria-hidden className="size-5" strokeWidth={2.25} />
+          {active && (
+            <motion.span
+              layoutId="turn-indicator"
+              aria-hidden
+              transition={{ type: "spring", stiffness: 500, damping: 36 }}
+              className={cn("absolute inset-0 rounded-full", hearingTurn ? "bg-surface shadow-card" : "bg-white")}
+            />
+          )}
+          <Icon aria-hidden className="relative size-5" strokeWidth={2.25} />
         </button>
       ))}
     </div>

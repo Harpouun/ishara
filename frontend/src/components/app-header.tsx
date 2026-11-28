@@ -24,7 +24,7 @@ export function DemoBadge() {
   const t = useT();
   if (!MOCK_MODE) return null;
   return (
-    <span className="inline-flex min-h-8 items-center rounded-full border-2 border-current px-3 text-sm font-medium whitespace-nowrap">
+    <span className="inline-flex min-h-7 shrink-0 items-center rounded-full bg-paper-sunk px-2.5 text-xs font-semibold whitespace-nowrap text-ink-soft">
       {t.demoBadge}
     </span>
   );

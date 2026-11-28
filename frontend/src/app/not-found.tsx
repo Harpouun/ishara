@@ -8,7 +8,7 @@ import { useAppState } from "@/lib/state/app-state";
 export default function NotFound() {
   const { uiLang } = useAppState();
   return (
-    <LangScope lang={uiLang} as="main" className="grain grid min-h-dvh place-items-center px-6">
+    <LangScope lang={uiLang} as="main" className="grid min-h-dvh place-items-center px-6">
       <Content />
     </LangScope>
   );

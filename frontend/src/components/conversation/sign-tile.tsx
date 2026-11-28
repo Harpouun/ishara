@@ -69,12 +69,13 @@ export function SignTile({
         {showClip ? (
           <video
             ref={videoRef}
-            src={src}
+            // #t=0.1 makes the browser decode a first frame, so a waiting tile shows the signer, not black.
+            src={`${src}#t=0.1`}
             muted
             playsInline
             loop={!inSequence}
             autoPlay={!inSequence}
-            preload="metadata"
+            preload="auto"
             aria-hidden
             onEnded={() => inSequence && onDone?.()}
             onError={() => setFailed(true)}

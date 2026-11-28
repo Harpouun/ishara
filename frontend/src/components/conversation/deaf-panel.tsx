@@ -72,7 +72,13 @@ export function DeafPanel({
 
       {recording && <RecordingTimer startedAt={phase.startedAt} />}
       {/* While recording, the rhythm keeps running quietly under the timer as a reminder. */}
-      {recording && <SignRhythm size="sm" className="absolute inset-x-0 top-[8.75rem]" />}
+      {recording && (
+        <SignRhythm
+          size="sm"
+          className="absolute inset-x-0 top-[8.75rem]"
+          beat={phase.segments.reduce((n, s) => n + s.signs.length, 0) + (phase.partial?.signs.length ?? 0)}
+        />
+      )}
 
       <AnimatePresence>
         {coachOpen && (

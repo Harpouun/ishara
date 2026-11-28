@@ -239,7 +239,8 @@ export function useConversation(conversation: Conversation, uiLang: Lang, videoR
     try {
       const translation = await api.translate(confirmed, context.id, targets);
       const text = translation[outputLang] ?? glosses.join(" ");
-      const uncertain = confirmed.signs.filter((s) => translation.uncertain.includes(s.gloss_id)).map((s) => s.gloss);
+      // A sign signed twice is still one doubtful word for the reader.
+      const uncertain = [...new Set(confirmed.signs.filter((s) => translation.uncertain.includes(s.gloss_id)).map((s) => s.gloss))];
       // Text first, voice second: the hearing person reads before the audio starts.
       setMessage({ kind: "translation", text, uncertain });
       pushTurn({ from: "deaf", kind: "translation", text, uncertain, signs });

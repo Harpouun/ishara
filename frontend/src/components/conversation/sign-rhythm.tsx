@@ -1,8 +1,8 @@
 "use client";
 
-import { Hand, Pause } from "lucide-react";
+import { Check, Hand, Pause } from "lucide-react";
 import { useEffect, useState } from "react";
-import { useReducedMotion } from "motion/react";
+import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { useT } from "@/lib/i18n/provider";
 import { cn } from "@/lib/utils";
 
@@ -15,7 +15,8 @@ const STEP_MS = { sign: 900, pause: 600 } as const;
  * Shows the rhythm without words: a hand lights up (sign), then a pause mark (rest), and again.
  * `lg` is the notice before recording, `sm` the quiet reminder while recording.
  */
-export function SignRhythm({ size = "lg", className }: { size?: "lg" | "sm"; className?: string }) {
+/** `beat` counts the signs read so far: each new one pops a check under the strip (the pause worked). */
+export function SignRhythm({ size = "lg", className, beat = 0 }: { size?: "lg" | "sm"; className?: string; beat?: number }) {
   const t = useT();
   const reduce = useReducedMotion();
   const [active, setActive] = useState(0);
@@ -28,7 +29,8 @@ export function SignRhythm({ size = "lg", className }: { size?: "lg" | "sm"; cla
 
   const lg = size === "lg";
   return (
-    <ol aria-hidden className={cn("flex items-end justify-center", lg ? "gap-3" : "gap-1.5", className)}>
+    <div className={cn("relative", className)}>
+    <ol aria-hidden className={cn("flex items-end justify-center", lg ? "gap-3" : "gap-1.5")}>
       {STEPS.map((step, i) => {
         const on = !reduce && i === active;
         const sign = step === "sign";
@@ -58,5 +60,20 @@ export function SignRhythm({ size = "lg", className }: { size?: "lg" | "sm"; cla
         );
       })}
     </ol>
+      <AnimatePresence>
+        {beat > 0 && (
+          <span key={beat} aria-hidden className="pointer-events-none absolute inset-x-0 top-full mt-1 flex justify-center">
+            <motion.span
+              initial={{ opacity: 0, y: -4, scale: 0.6 }}
+              animate={{ opacity: [0, 1, 1, 0], y: [-4, 6, 6, 10], scale: [0.6, 1.1, 1, 1] }}
+              transition={{ duration: 1.1, times: [0, 0.2, 0.75, 1] }}
+              className="grid size-7 place-items-center rounded-full bg-[#1f9d55] text-white"
+            >
+              <Check className="size-4" strokeWidth={3.5} />
+            </motion.span>
+          </span>
+        )}
+      </AnimatePresence>
+    </div>
   );
 }

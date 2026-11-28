@@ -42,19 +42,20 @@ export function PhraseGrid({
       )}
       {phrases.kind === "ready" && phrases.phrases.length === 0 && <Notice>{t.phrases.empty}</Notice>}
       {phrases.kind === "ready" && (
-        <ul className="grid grid-cols-2 gap-3">
+        // One grouped list, like an iOS inset table: any number of phrases, no orphan cells.
+        <ul className="divide-y divide-paper-line overflow-hidden rounded-tile bg-surface shadow-card ring-1 ring-paper-line">
           {phrases.phrases.map((phrase, i) => (
             <li key={phrase.id}>
               <button
                 ref={i === 0 ? firstRef : undefined}
                 type="button"
                 onClick={() => onPick(phrase)}
-                className="flex min-h-36 w-full flex-col items-center justify-center gap-2 rounded-tile border-[3px] border-ink bg-paper p-3 text-center transition-[transform,background-color] duration-150 hover:bg-paper-sunk active:scale-[0.97]"
+                className="flex min-h-[72px] w-full items-center gap-4 px-4 py-3 text-start transition-colors duration-150 active:bg-paper-sunk"
               >
-                <span aria-hidden className="grid size-16 place-items-center rounded-full bg-ink text-paper">
-                  <NamedIcon name={phrase.icon} className="size-9" />
+                <span aria-hidden className="grid size-12 shrink-0 place-items-center rounded-2xl bg-ink text-paper">
+                  <NamedIcon name={phrase.icon} className="size-6" />
                 </span>
-                <span className="text-base leading-snug font-medium">{phrase[lang]}</span>
+                <span className="text-[19px] leading-snug font-semibold">{phrase[lang]}</span>
               </button>
             </li>
           ))}

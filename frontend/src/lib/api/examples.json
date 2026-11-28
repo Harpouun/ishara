@@ -64,7 +64,7 @@
     {"id": "need_medicine", "icon": "pill", "darija": "بغيت دوا", "arabic": "أحتاج دواء", "french": "J'ai besoin d'un médicament"},
     {"id": "have_prescription", "icon": "document", "darija": "عندي الوصفة", "arabic": "لدي وصفة طبية", "french": "J'ai une ordonnance"},
     {"id": "allergy", "icon": "warning", "darija": "عندي الحساسية", "arabic": "لدي حساسية", "french": "J'ai une allergie"},
-    {"id": "how_much", "icon": "coins", "darija": "بشحال؟", "arabic": "كم الثمن؟", "french": "Combien ça coûte ?"},
+    {"id": "how_much", "icon": "coins", "darija": "بشحال؟", "arabic": "كم الثمن؟", "french": "Combien ça coûte ?"},
     {"id": "write_it", "icon": "pencil", "darija": "كتبها ليا عافاك", "arabic": "اكتبها لي من فضلك", "french": "Écrivez-le-moi, s'il vous plaît"}
   ]},
 

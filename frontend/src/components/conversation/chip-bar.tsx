@@ -1,17 +1,18 @@
 "use client";
 
-import { Check, CircleHelp } from "lucide-react";
+import { ArrowLeft, ArrowRight, Check } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import type { Recognition, RecognizedSign } from "@/lib/api/types";
-import { useT } from "@/lib/i18n/provider";
+import { LANG_META } from "@/lib/i18n/languages";
+import { useLang, useT } from "@/lib/i18n/provider";
 import { cn } from "@/lib/utils";
 import { SignTile } from "./sign-tile";
 
 /**
  * The recognised message as a row of sign clips, checked by the deaf person before anything is said in
- * their name. No reading needed: a doubtful sign carries a "?" badge, tapping a sign opens the other
- * possible signs as clips, and tapping one of those picks it.
+ * their name. No reading needed: a doubtful sign carries a "?" badge; tapping a sign swaps the row for
+ * its alternatives (same place, same size), tapping one picks it, the back arrow returns.
  */
 export function ChipBar({
   recognition,
@@ -23,59 +24,41 @@ export function ChipBar({
   recognition: Recognition;
   picks: Record<number, string>;
   onPick(index: number, glossId: string): void;
-  /** Tells the review screen when a choice is open, so it can make room for it on small screens. */
+  /** Tells the review screen when a choice is open, so it can make room for it. */
   onOpenChange?(open: boolean): void;
   disabled?: boolean;
 }) {
   const t = useT();
-  const panelId = useId();
+  const lang = useLang();
   const [open, setOpen] = useState<number | null>(null);
   const openSign = recognition.signs.find((s) => s.index === open) ?? null;
-  const barRef = useRef<HTMLDivElement>(null);
+  const Back = LANG_META[lang].dir === "rtl" ? ArrowRight : ArrowLeft;
 
-  // Scroll the signs to the top of the scroll area, so the sign being changed and its options show together.
   useEffect(() => {
     onOpenChange?.(open !== null);
-    if (open === null) return;
-    const id = setTimeout(() => barRef.current?.scrollIntoView({ block: "start", behavior: "smooth" }), 200);
-    return () => clearTimeout(id);
   }, [open, onOpenChange]);
 
   return (
-    <div ref={barRef} className="flex scroll-mt-4 flex-col gap-3">
-      <ol className="flex flex-wrap gap-2.5">
-        {recognition.signs.map((sign) => (
-          <li key={sign.index}>
-            <SignChoice
-              sign={sign}
-              pickedId={picks[sign.index] ?? sign.gloss_id}
-              open={open === sign.index}
-              disabled={disabled}
-              panelId={panelId}
-              onToggle={() => setOpen((current) => (current === sign.index ? null : sign.index))}
-            />
-          </li>
-        ))}
-      </ol>
-
-      <AnimatePresence initial={false}>
-        {openSign && (
-          <motion.div
-            key={openSign.index}
-            id={panelId}
-            role="group"
-            aria-label={t.signing.alternativesFor(openSign.gloss)}
-            initial={{ opacity: 0, height: 0 }}
-            animate={{ opacity: 1, height: "auto" }}
-            exit={{ opacity: 0, height: 0 }}
-            transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}
-            className="overflow-hidden"
-          >
-            <ul className="flex flex-wrap gap-3 rounded-tile border-[3px] border-ink bg-paper-sunk p-3">
+    <div className="flex flex-col gap-3">
+      <AnimatePresence mode="popLayout" initial={false}>
+        {openSign ? (
+          <motion.div key="alts" initial={{ opacity: 0, x: 24 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: 24 }} transition={{ duration: 0.2 }} className="flex flex-col gap-3">
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => setOpen(null)}
+                aria-label={t.reply.close}
+                className="grid size-11 shrink-0 place-items-center rounded-full bg-surface shadow-card ring-1 ring-paper-line transition-transform active:scale-95"
+              >
+                <Back aria-hidden className="size-5" strokeWidth={2.5} />
+              </button>
+              <p className="text-[15px] font-medium text-ink-soft">{t.signing.alternativesFor(openSign.gloss)}</p>
+            </div>
+            <ul role="group" aria-label={t.signing.alternativesFor(openSign.gloss)} className="-mx-5 flex snap-x gap-3 overflow-x-auto px-5 pt-2 pb-1">
               {[{ gloss: openSign.gloss, gloss_id: openSign.gloss_id }, ...openSign.alternatives].map((option) => {
                 const selected = option.gloss_id === (picks[openSign.index] ?? openSign.gloss_id);
                 return (
-                  <li key={option.gloss_id}>
+                  <li key={option.gloss_id} className="snap-start">
                     <button
                       type="button"
                       aria-label={option.gloss}
@@ -84,12 +67,9 @@ export function ChipBar({
                         onPick(openSign.index, option.gloss_id);
                         setOpen(null);
                       }}
-                      className={cn(
-                        "relative rounded-2xl border-[3px] p-1.5 transition-[transform,border-color] duration-150 active:scale-[0.96]",
-                        selected ? "border-ink" : "border-transparent",
-                      )}
+                      className={cn("relative rounded-[24px] p-1 transition-transform duration-150 active:scale-[0.96]", selected && "ring-[3px] ring-signal")}
                     >
-                      <SignTile glossId={option.gloss_id} gloss={option.gloss} size="lg" />
+                      <SignTile glossId={option.gloss_id} gloss={option.gloss} />
                       {selected && <Badge kind="check" />}
                     </button>
                   </li>
@@ -97,27 +77,21 @@ export function ChipBar({
               })}
             </ul>
           </motion.div>
+        ) : (
+          <motion.ol key="signs" initial={{ opacity: 0, x: -24 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -24 }} transition={{ duration: 0.2 }} className="-mx-5 flex snap-x gap-3 overflow-x-auto px-5 pt-3 pb-1">
+            {recognition.signs.map((sign) => (
+              <li key={sign.index} className="snap-start">
+                <SignChoice sign={sign} pickedId={picks[sign.index] ?? sign.gloss_id} disabled={disabled} onOpen={() => setOpen(sign.index)} />
+              </li>
+            ))}
+          </motion.ol>
         )}
       </AnimatePresence>
     </div>
   );
 }
 
-function SignChoice({
-  sign,
-  pickedId,
-  open,
-  disabled,
-  panelId,
-  onToggle,
-}: {
-  sign: RecognizedSign;
-  pickedId: string;
-  open: boolean;
-  disabled: boolean;
-  panelId: string;
-  onToggle(): void;
-}) {
+function SignChoice({ sign, pickedId, disabled, onOpen }: { sign: RecognizedSign; pickedId: string; disabled: boolean; onOpen(): void }) {
   const t = useT();
   const options = [{ gloss: sign.gloss, gloss_id: sign.gloss_id }, ...sign.alternatives];
   const picked = options.find((o) => o.gloss_id === pickedId) ?? options[0];
@@ -129,14 +103,13 @@ function SignChoice({
     <button
       type="button"
       disabled={disabled || !hasChoices}
-      aria-expanded={hasChoices ? open : undefined}
-      aria-controls={hasChoices && open ? panelId : undefined}
+      aria-haspopup={hasChoices ? "true" : undefined}
       aria-label={`${picked.gloss}${doubtful ? `. ${t.signing.uncertain}` : ""}`}
-      onClick={onToggle}
+      onClick={onOpen}
       className={cn(
-        "relative rounded-2xl border-[3px] p-1.5 transition-[transform,border-color] duration-150 active:scale-[0.96] disabled:active:scale-100",
-        doubtful ? "border-dashed border-ink" : changed ? "border-ink" : "border-transparent",
-        open && "outline-3 outline-offset-2 outline-ink",
+        "relative rounded-[24px] p-1 transition-transform duration-150 active:scale-[0.96] disabled:active:scale-100",
+        doubtful && "ring-[3px] ring-ink ring-offset-2 ring-offset-paper",
+        changed && "ring-[3px] ring-signal",
       )}
     >
       <SignTile glossId={picked.gloss_id} gloss={picked.gloss} />
@@ -148,28 +121,31 @@ function SignChoice({
 
 /** Corner badges carry meaning by shape, not words: "?" for a doubtful sign, a check for a chosen one. */
 function Badge({ kind }: { kind: "doubt" | "check" }) {
-  const Icon = kind === "doubt" ? CircleHelp : Check;
   return (
-    <span
+    <motion.span
       aria-hidden
+      // The doubt badge pulses once when the signs appear, so the eye finds the sign to check.
+      initial={{ scale: kind === "doubt" ? 1 : 0.6, opacity: kind === "doubt" ? 1 : 0 }}
+      animate={kind === "doubt" ? { scale: [1, 1.18, 1] } : { scale: 1, opacity: 1 }}
+      transition={kind === "doubt" ? { duration: 0.45, delay: 0.35 } : { type: "spring", stiffness: 520, damping: 26 }}
       className={cn(
-        "absolute -end-2 -top-2 grid size-9 place-items-center rounded-full border-[3px] border-paper",
+        "absolute -end-1.5 -top-1.5 grid size-8 place-items-center rounded-full border-[3px] border-paper text-base font-black",
         kind === "doubt" ? "bg-ink text-paper" : "bg-signal text-on-signal",
       )}
     >
-      <Icon className="size-5" strokeWidth={3} />
-    </span>
+      {kind === "doubt" ? "?" : <Check className="size-4.5" strokeWidth={3.5} />}
+    </motion.span>
   );
 }
 
 /** Signs seen so far while the person is still recording: read-only, quiet, in arrival order. */
 export function PartialChips({ signs }: { signs: RecognizedSign[] }) {
   return (
-    <ol className="flex flex-wrap gap-2" aria-hidden>
+    <ol className="flex max-w-full flex-wrap justify-center gap-2" aria-hidden>
       <AnimatePresence initial={false}>
         {signs.map((sign, i) => (
-          <motion.li key={`${i}-${sign.gloss_id}`} initial={{ opacity: 0, scale: 0.9 }} animate={{ opacity: 0.75, scale: 1 }} transition={{ duration: 0.2 }}>
-            <SignTile glossId={sign.gloss_id} gloss={sign.gloss} />
+          <motion.li key={`${i}-${sign.gloss_id}`} initial={{ opacity: 0, scale: 0.9, y: 6 }} animate={{ opacity: 1, scale: 1, y: 0 }} transition={{ type: "spring", stiffness: 420, damping: 30 }}>
+            <SignTile glossId={sign.gloss_id} gloss={sign.gloss} size="sm" className="text-white [text-shadow:0_1px_6px_rgb(0_0_0/0.7)]" />
           </motion.li>
         ))}
       </AnimatePresence>

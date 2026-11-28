@@ -84,6 +84,8 @@ export const VIBRATION = {
 } as const;
 
 export const MOCK_TIMING = {
+  /** Same lifetime as a real session token (backend: 30 min TTL). */
+  sessionTtlMs: 30 * 60_000,
   networkMs: 450,
   workerReadyMs: 900,
   signingMs: 2_600,

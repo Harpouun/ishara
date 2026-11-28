@@ -1,5 +1,6 @@
 "use client";
 
+import { motion } from "motion/react";
 import { useId, type ReactNode } from "react";
 import { cn } from "@/lib/utils";
 
@@ -10,7 +11,10 @@ export interface SegmentedOption<T extends string> {
   lang?: string;
 }
 
-/** A native radio group styled as segments: keyboard arrows, screen readers and forms work for free. */
+/**
+ * A native radio group styled as an iOS segmented control: one indicator slides between options
+ * (spring), labels keep their weight so nothing shifts. Keyboard arrows and screen readers come free.
+ */
 export function Segmented<T extends string>({
   legend,
   value,
@@ -18,7 +22,6 @@ export function Segmented<T extends string>({
   onChange,
   tone = "paper",
   hideLegend = false,
-  stacked = false,
   disabled = false,
 }: {
   legend: string;
@@ -27,21 +30,13 @@ export function Segmented<T extends string>({
   onChange(value: T): void;
   tone?: "paper" | "ink";
   hideLegend?: boolean;
-  /** One option per line, for narrow columns. */
-  stacked?: boolean;
   disabled?: boolean;
 }) {
   const name = useId();
   return (
     <fieldset className="min-w-0 disabled:opacity-45" disabled={disabled}>
       <legend className={cn("mb-2 text-base font-medium", hideLegend && "sr-only")}>{legend}</legend>
-      <div
-        className={cn(
-          "flex gap-1 p-1",
-          stacked ? "flex-col rounded-[1.75rem]" : "flex-nowrap rounded-full",
-          tone === "paper" ? "bg-paper-sunk" : "bg-ink-raised",
-        )}
-      >
+      <div className={cn("flex gap-1 rounded-2xl p-1", tone === "paper" ? "bg-paper-sunk" : "bg-ink-raised")}>
         {options.map((option) => {
           const checked = option.value === value;
           return (
@@ -49,26 +44,21 @@ export function Segmented<T extends string>({
               key={option.value}
               lang={option.lang}
               className={cn(
-                "relative flex min-h-12 min-w-0 flex-1 cursor-pointer items-center justify-center rounded-full px-3 text-base font-medium whitespace-nowrap",
-                "transition-colors duration-150 has-[:focus-visible]:outline-3 has-[:focus-visible]:outline-(--focus)",
-                checked
-                  ? tone === "paper"
-                    ? "bg-ink text-paper"
-                    : "bg-paper text-ink"
-                  : tone === "paper"
-                    ? "text-ink hover:bg-paper-line/40"
-                    : "text-paper hover:bg-ink-line/60",
+                "relative flex min-h-12 min-w-0 flex-1 cursor-pointer items-center justify-center rounded-xl px-3 text-base font-semibold whitespace-nowrap",
+                "has-[:focus-visible]:outline-3 has-[:focus-visible]:outline-(--focus)",
+                checked ? (tone === "paper" ? "text-ink" : "text-ink") : tone === "paper" ? "text-ink-soft" : "text-paper-soft",
               )}
             >
-              <input
-                type="radio"
-                className="sr-only"
-                name={name}
-                value={option.value}
-                checked={checked}
-                onChange={() => onChange(option.value)}
-              />
-              {option.label}
+              {checked && (
+                <motion.span
+                  layoutId={`seg-${name}`}
+                  aria-hidden
+                  transition={{ type: "spring", stiffness: 500, damping: 36 }}
+                  className={cn("absolute inset-0 rounded-xl", tone === "paper" ? "bg-surface shadow-card" : "bg-paper")}
+                />
+              )}
+              <input type="radio" className="sr-only" name={name} value={option.value} checked={checked} onChange={() => onChange(option.value)} />
+              <span className="relative">{option.label}</span>
             </label>
           );
         })}

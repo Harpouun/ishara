@@ -2,6 +2,7 @@
 
 import { ArrowLeft, ArrowRight, Check, Lock, MessageSquareText } from "lucide-react";
 import { useRouter } from "next/navigation";
+import { AnimatePresence, motion } from "motion/react";
 import { useCallback, useEffect, useState } from "react";
 import { DemoBadge, Wordmark } from "@/components/app-header";
 import { Button } from "@/components/ui/button";
@@ -23,7 +24,7 @@ const languageOptions = LANGS.map((lang) => ({ value: lang, label: LANG_META[lan
 export function StartScreen() {
   const { uiLang, setUiLang } = useAppState();
   return (
-    <LangScope lang={uiLang} as="main" className="grain min-h-dvh">
+    <LangScope lang={uiLang} as="main" className="min-h-dvh">
       <Start uiLang={uiLang} setUiLang={setUiLang} />
     </LangScope>
   );
@@ -96,16 +97,20 @@ function Start({ uiLang, setUiLang }: { uiLang: Lang; setUiLang(lang: Lang): voi
 
   return (
     <div className="flex min-h-dvh flex-col">
-      <header className="flex flex-col gap-3 px-5 pt-5">
+      <header className="flex flex-col gap-4 px-5 pt-[max(1.25rem,env(safe-area-inset-top))]">
         <div className="flex items-center justify-between gap-3">
-          <Wordmark className="text-lg" />
+          <span className="flex min-w-0 items-center gap-2.5">
+            {/* eslint-disable-next-line @next/next/no-img-element -- static export, the app icon is a local SVG */}
+            <img src="/icon.svg" alt="" width={36} height={36} className="size-9 rounded-[10px]" />
+            <Wordmark className="shrink-0 text-lg" />
+          </span>
           <DemoBadge />
         </div>
         <Segmented<Lang> legend={t.start.uiLanguage} hideLegend value={uiLang} options={languageOptions} onChange={setUiLang} />
       </header>
 
-      <div className="flex flex-1 flex-col gap-6 px-5 pt-6 pb-4">
-        <h1 className="text-display font-semibold">{t.start.title}</h1>
+      <div className="flex flex-1 flex-col gap-7 px-5 pt-7 pb-6">
+        <h1 className="text-hero font-bold tracking-tight">{t.start.title}</h1>
 
         {CONFIG_MISSING && <Notice kind="alert">{t.configMissing}</Notice>}
         {!online && <Notice kind="offline">{t.offline}</Notice>}
@@ -143,33 +148,37 @@ function Start({ uiLang, setUiLang }: { uiLang: Lang; setUiLang(lang: Lang): voi
           )}
         </fieldset>
 
-        <div className="flex flex-col gap-2">
-          <p className="flex items-center gap-2 text-base font-medium">
-            <MessageSquareText aria-hidden className="size-5" />
+        <section className="flex flex-col gap-3 rounded-tile bg-surface p-4 shadow-card">
+          <p className="flex items-center gap-2.5 text-base font-semibold">
+            <span aria-hidden className="grid size-8 place-items-center rounded-full bg-paper-sunk">
+              <MessageSquareText className="size-4.5" strokeWidth={2.25} />
+            </span>
             {t.start.outputLabel}
           </p>
           <Segmented<OutputLang> legend={t.start.outputLabel} hideLegend value={outputLang} options={languageOptions} onChange={setOutputLang} />
-        </div>
+        </section>
 
-        <p className="flex items-start gap-2 text-base text-ink-soft">
-          <Lock aria-hidden className="mt-1 size-4 shrink-0" strokeWidth={2.25} />
-          {t.start.privacy}
-        </p>
-        <p className="text-base text-ink-soft">{t.start.limits}</p>
-        <p className="text-xs text-ink-soft" dir="ltr" lang="en">
-          {t.start.credits}
-        </p>
+        <div className="flex flex-col gap-2 px-1 text-sm text-ink-soft">
+          <p className="flex items-start gap-2">
+            <Lock aria-hidden className="mt-0.5 size-4 shrink-0" strokeWidth={2.25} />
+            {t.start.privacy}
+          </p>
+          <p>{t.start.limits}</p>
+          <p className="text-xs" dir="ltr" lang="en">
+            {t.start.credits}
+          </p>
+        </div>
       </div>
 
       {/* Pinned so the action is always reachable with one thumb. */}
-      <div className="texture-paper sticky bottom-0 z-10 flex flex-col gap-3 border-t border-paper-line px-5 pt-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
+      <div className="sticky bottom-0 z-10 flex flex-col gap-3 border-t border-paper-line/70 bg-paper/85 px-5 pt-3 pb-[max(1rem,env(safe-area-inset-bottom))] backdrop-blur-xl">
         {startError && (
           <Notice kind="alert">
             <p>{t.errors[startError.code]}</p>
             {startError.requestId && <p className="text-sm text-ink-soft">{t.errors.requestId(startError.requestId)}</p>}
           </Notice>
         )}
-        <Button variant="signal" size="xl" className="w-full whitespace-nowrap" disabled={!chosen || starting || CONFIG_MISSING} onClick={begin}>
+        <Button variant="signal" size="xl" className="w-full rounded-2xl font-bold whitespace-nowrap shadow-[0_12px_28px_-14px_rgb(215_53_31/0.9)]" disabled={!chosen || starting || CONFIG_MISSING} onClick={begin}>
           {starting ? t.start.beginning : t.start.begin}
           <Arrow aria-hidden className="size-7" strokeWidth={2.5} />
         </Button>
@@ -194,21 +203,30 @@ function PlaceTile({
   return (
     <label
       className={cn(
-        "relative flex cursor-pointer items-center gap-3 rounded-tile border-[3px] bg-paper p-4",
-        "transition-[transform,border-color,background-color] duration-150 active:scale-[0.98]",
+        "relative flex cursor-pointer items-center gap-3 rounded-tile bg-surface p-4 shadow-card",
+        "transition-[transform,box-shadow] duration-150 ease-out active:scale-[0.97]",
         "has-[:focus-visible]:outline-3 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-(--focus)",
         wide ? "col-span-2 min-h-28 flex-row" : "min-h-40 flex-col justify-center text-center",
-        checked ? "border-ink bg-paper-sunk" : "border-paper-edge hover:border-ink",
+        checked ? "ring-[3px] ring-signal" : "ring-1 ring-paper-line",
       )}
     >
       <input type="radio" name="context" className="sr-only" value={context.id} checked={checked} onChange={onSelect} />
-      <PlaceIcon name={context.icon} className={wide ? "size-20" : "size-24"} />
-      <span className="text-xl font-semibold">{label}</span>
-      {checked && (
-        <span aria-hidden className="absolute end-2 top-2 grid size-9 place-items-center rounded-full bg-signal text-on-signal">
-          <Check className="size-6" strokeWidth={3} />
-        </span>
-      )}
+      <PlaceIcon name={context.icon} className={wide ? "size-16" : "size-20"} />
+      <span className="text-lg font-semibold">{label}</span>
+      <AnimatePresence>
+        {checked && (
+          <motion.span
+            aria-hidden
+            initial={{ scale: 0.6, opacity: 0 }}
+            animate={{ scale: 1, opacity: 1 }}
+            exit={{ scale: 0.6, opacity: 0 }}
+            transition={{ type: "spring", stiffness: 520, damping: 26 }}
+            className="absolute end-2.5 top-2.5 grid size-8 place-items-center rounded-full bg-signal text-on-signal"
+          >
+            <Check className="size-5" strokeWidth={3} />
+          </motion.span>
+        )}
+      </AnimatePresence>
     </label>
   );
 }
@@ -217,7 +235,7 @@ function PlaceSkeleton({ visible }: { visible: boolean }) {
   return (
     <div className={cn("grid grid-cols-2 gap-3 transition-opacity", visible ? "opacity-100" : "opacity-0")} aria-hidden>
       {Array.from({ length: 4 }, (_, i) => (
-        <div key={i} className="min-h-40 animate-pulse rounded-tile bg-paper-sunk" />
+        <div key={i} className="min-h-40 animate-pulse rounded-tile bg-surface shadow-card" />
       ))}
     </div>
   );

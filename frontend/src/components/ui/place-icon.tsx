@@ -2,10 +2,11 @@ import { CircleHelp } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 /*
-  Bold, filled pictograms built from the signs people already know from Moroccan streets, so a person who
-  cannot read still recognises the place: the green pharmacy cross, the blue hospital H, the police shield,
-  the columned bank, the administration building with the flag. These real-world colors are the one place
-  where more than the signal orange is allowed: they are wayfinding signs, not decoration.
+  One icon language for every place: a coloured rounded-square tile with a bold white glyph, like an
+  iOS Settings grid. Glyph and colour come from the signs people already know from Moroccan streets
+  (the green pharmacy cross, the blue hospital H, the police shield), so a person who cannot read still
+  recognises the place. These real-world colours are the one place where more than record-red is
+  allowed: they are wayfinding signs, not decoration.
 */
 
 function star(cx: number, cy: number, outer: number, inner: number) {
@@ -17,74 +18,76 @@ function star(cx: number, cy: number, outer: number, inner: number) {
   return `M${points.join("L")}Z`;
 }
 
-const ICONS: Record<string, React.ReactNode> = {
+const TILE: Record<string, string> = {
+  pill: "#1f9d55",
+  hospital: "#2563eb",
+  bank: "#0f3d6e",
+  building: "#c1272d",
+  shield: "#1e3a8a",
+  people: "#0f766e",
+};
+
+const GLYPHS: Record<string, React.ReactNode> = {
   pill: (
     <>
-      <rect x="4" y="4" width="56" height="56" rx="14" fill="#1e8e4e" />
-      <rect x="25" y="12" width="14" height="40" rx="3" fill="#fff" />
-      <rect x="12" y="25" width="40" height="14" rx="3" fill="#fff" />
+      <rect x="26" y="13" width="12" height="38" rx="3" />
+      <rect x="13" y="26" width="38" height="12" rx="3" />
     </>
   ),
   hospital: (
     <>
-      <rect x="4" y="4" width="56" height="56" rx="14" fill="#1f5fbf" />
-      <rect x="17" y="15" width="10" height="34" rx="2" fill="#fff" />
-      <rect x="37" y="15" width="10" height="34" rx="2" fill="#fff" />
-      <rect x="17" y="27" width="30" height="10" fill="#fff" />
+      <rect x="18" y="15" width="9" height="34" rx="2" />
+      <rect x="37" y="15" width="9" height="34" rx="2" />
+      <rect x="18" y="27.5" width="28" height="9" />
     </>
   ),
   bank: (
-    <g fill="#15130f">
-      <path d="M32 5 L59 20 V24 H5 V20 Z" />
-      <rect x="9" y="27" width="7" height="22" rx="1.5" />
-      <rect x="21" y="27" width="7" height="22" rx="1.5" />
-      <rect x="36" y="27" width="7" height="22" rx="1.5" />
-      <rect x="48" y="27" width="7" height="22" rx="1.5" />
-      <rect x="5" y="52" width="54" height="7" rx="2" />
-      <circle cx="32" cy="16" r="3.5" fill="#f2eee5" />
-    </g>
-  ),
-  building: (
     <>
-      <rect x="31" y="4" width="3" height="22" fill="#15130f" />
-      <rect x="34" y="5" width="20" height="13" rx="1" fill="#c1272d" />
-      <path d={star(44, 11.5, 4.6, 1.9)} fill="none" stroke="#006233" strokeWidth="1.4" strokeLinejoin="round" />
-      <rect x="6" y="26" width="52" height="34" rx="3" fill="#15130f" />
-      {[12, 26, 40].flatMap((x) =>
-        [31, 42].map((y) => <rect key={`${x}-${y}`} x={x} y={y} width="8" height="7" rx="1" fill="#f2eee5" />),
-      )}
-      <rect x="26" y="48" width="12" height="12" rx="1.5" fill="#f2eee5" />
+      <path d="M32 12 L52 22 V25 H12 V22 Z" />
+      <rect x="16" y="28" width="5" height="16" rx="1" />
+      <rect x="25.5" y="28" width="5" height="16" rx="1" />
+      <rect x="33.5" y="28" width="5" height="16" rx="1" />
+      <rect x="43" y="28" width="5" height="16" rx="1" />
+      <rect x="12" y="47" width="40" height="5" rx="1.5" />
     </>
   ),
-  // Public place: a group of people on a street-sign plate, for anywhere that is not a specific office.
-  people: (
+  // Administration: a public building under the national star.
+  building: (
     <>
-      <rect x="4" y="4" width="56" height="56" rx="14" fill="#0f766e" />
-      <g fill="#fff">
-        <circle cx="21" cy="22" r="5.5" />
-        <circle cx="43" cy="22" r="5.5" />
-        <circle cx="32" cy="18" r="6.5" />
-        <path d="M11 47 C11 37 16 31 21 31 C24 31 26 32 27 34 C24 37 23 41 23 47 Z" />
-        <path d="M53 47 C53 37 48 31 43 31 C40 31 38 32 37 34 C40 37 41 41 41 47 Z" />
-        <path d="M21 51 C21 38 26 28 32 28 C38 28 43 38 43 51 Z" />
-      </g>
+      <path d={star(32, 17, 6.5, 2.6)} />
+      <rect x="14" y="28" width="36" height="24" rx="2" />
+      <rect x="27" y="40" width="10" height="12" rx="1.5" fill="currentColor" />
+      <rect x="18" y="32" width="6" height="5" rx="1" fill="currentColor" />
+      <rect x="40" y="32" width="6" height="5" rx="1" fill="currentColor" />
     </>
   ),
   shield: (
     <>
-      <path d="M32 4 L56 12 V30 C56 45 45 55 32 60 C19 55 8 45 8 30 V12 Z" fill="#1f3f8f" />
-      <path d={star(32, 31, 13, 5.4)} fill="#fff" />
+      <path d="M32 12 L48 18 V31 C48 41 41 48 32 52 C23 48 16 41 16 31 V18 Z" />
+      <path d={star(32, 31, 8, 3.3)} fill="currentColor" />
+    </>
+  ),
+  people: (
+    <>
+      <circle cx="21" cy="23" r="5" />
+      <circle cx="43" cy="23" r="5" />
+      <circle cx="32" cy="19.5" r="6" />
+      <path d="M12 46 C12 37 16 32 21 32 C24 32 26 33 27 35 C24 38 23 41 23 46 Z" />
+      <path d="M52 46 C52 37 48 32 43 32 C40 32 38 33 37 35 C40 38 41 41 41 46 Z" />
+      <path d="M22 50 C22 38 26 29 32 29 C38 29 42 38 42 50 Z" />
     </>
   ),
 };
 
 /** A place pictogram. Decorative: the tile around it carries the accessible name. */
 export function PlaceIcon({ name, className }: { name: string; className?: string }) {
-  const icon = ICONS[name];
-  if (!icon) return <CircleHelp aria-hidden className={className} strokeWidth={2} />;
+  const glyph = GLYPHS[name];
+  if (!glyph) return <CircleHelp aria-hidden className={className} strokeWidth={2} />;
+  // currentColor is the tile colour, so cut-outs inside a glyph (windows, the star on the shield) show the tile.
   return (
-    <svg viewBox="0 0 64 64" aria-hidden focusable="false" className={cn("shrink-0", className)}>
-      {icon}
+    <svg viewBox="0 0 64 64" aria-hidden focusable="false" className={cn("shrink-0", className)} style={{ color: TILE[name] }}>
+      <rect x="2" y="2" width="60" height="60" rx="16" fill="currentColor" />
+      <g fill="#fff">{glyph}</g>
     </svg>
   );
 }

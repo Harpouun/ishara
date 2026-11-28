@@ -11,7 +11,7 @@ export type MicFailure = "permission" | "no_mic" | "unsupported" | "too_large" |
 /** French is the reference shape; Darija and Arabic must provide every key (enforced by the type). */
 const french = {
   appName: "Ishara",
-  demoBadge: "Données de démonstration",
+  demoBadge: "Démo",
   configMissing: "L'adresse de l'API n'est pas configurée. Contactez l'équipe.",
   offline: "Hors ligne. Les phrases prêtes fonctionnent toujours.",
 
@@ -26,14 +26,14 @@ const french = {
     privacy: "Rien n'est enregistré. L'image, le son et le texte sont effacés à la fin de chaque message.",
     contextsFailed: "Les lieux n'ont pas pu être chargés.",
     retry: "Réessayer",
-    credits: "Données de signes : MSL (Maarouf et al., 2025) et MoSL (Ben Zaid et al., 2025), CC BY 4.0.",
+    credits: "Données de signes : MSL (Maarouf et al., 2025) et MoSL (Ben Zaid et al., 2025), CC BY 4.0.",
   },
 
   conversation: {
     deafSide: "Côté personne sourde",
     hearingSide: "Côté agent",
     end: "Terminer",
-    endConfirm: "Terminer la conversation ?",
+    endConfirm: "Terminer la conversation ?",
     endYes: "Oui, terminer",
     endNo: "Continuer",
     expired: "La conversation est terminée. Commencez-en une nouvelle.",
@@ -67,7 +67,7 @@ const french = {
     stop: "Arrêter",
     active: "Signes en cours",
     reading: "Lecture des signes…",
-    reviewTitle: "Est-ce bien votre message ?",
+    reviewTitle: "Est-ce bien votre message ?",
     uncertain: "Pas sûr",
     alternativesFor: (gloss: string) => `Autres sens pour ${gloss}`,
     send: "Envoyer",
@@ -118,14 +118,14 @@ const french = {
     uncertainNote: "Les mots soulignés sont incertains.",
     listen: "Écouter",
     voiceUnavailable: "Voix indisponible. Le texte est affiché.",
-    translationFailed: "Traduction indisponible. Voici les signes reconnus :",
+    translationFailed: "Traduction indisponible. Voici les signes reconnus :",
     fromPhrase: "Phrase prête",
     micHold: "Parler",
     micRecording: "J'écoute…",
     micStop: "Envoyer",
     micProcessing: "Transcription…",
     micStarting: "Autorisez le micro…",
-    youSaid: "Vous avez dit :",
+    youSaid: "Vous avez dit :",
     speechLang: "Vous parlez",
     typeInstead: "Écrire",
     typePlaceholder: "Écrivez votre réponse",
@@ -153,7 +153,7 @@ const french = {
     LIVEKIT_FAILED: "Connexion impossible. Réessayez.",
     INTERNAL_ERROR: "Un problème est survenu. Réessayez.",
     NETWORK: "Pas de connexion au serveur. Les phrases prêtes fonctionnent toujours.",
-    requestId: (id: string) => `Référence : ${id}`,
+    requestId: (id: string) => `Référence : ${id}`,
   } satisfies Record<ErrorCode | "NETWORK", string> & { requestId: (id: string) => string },
 
   notFound: {
@@ -166,7 +166,7 @@ export type Messages = typeof french;
 
 const darija: Messages = {
   appName: "إشارة",
-  demoBadge: "بيانات تجريبية",
+  demoBadge: "تجريبي",
   configMissing: "العنوان ديال الـAPI ما مضبوطش. تواصل مع الفريق.",
   offline: "ما كاينش الإنترنت. الجمل الواجدين باقين خدامين.",
 
@@ -319,7 +319,7 @@ const darija: Messages = {
 
 const arabic: Messages = {
   appName: "إشارة",
-  demoBadge: "بيانات تجريبية",
+  demoBadge: "تجريبي",
   configMissing: "عنوان واجهة البرمجة غير مضبوط. تواصل مع الفريق.",
   offline: "لا يوجد اتصال. العبارات الجاهزة ما زالت تعمل.",
 

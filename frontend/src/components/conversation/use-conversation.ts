@@ -44,6 +44,15 @@ export interface Reply {
 
 export type Phrases = { kind: "loading" } | { kind: "ready"; phrases: Phrase[] } | { kind: "failed" };
 
+/** One turn of the conversation, shown as a bubble on the staff screen. Memory only, never stored. */
+export interface ThreadItem {
+  id: number;
+  from: "deaf" | "staff";
+  kind: "translation" | "phrase" | "glosses" | "reply";
+  text: string;
+  uncertain: string[];
+}
+
 /** Whose turn the screen is showing: the deaf person recording, or the staff member reading and replying. */
 export type View = "deaf" | "hearing";
 
@@ -59,6 +68,13 @@ export function useConversation(conversation: Conversation, uiLang: Lang, videoR
   const [speechLang, setSpeechLang] = useState<SpeechLang>(LANG_META[outputLang].speech);
   const [cameraAttempt, setCameraAttempt] = useState(0);
   const [view, setView] = useState<View>("deaf");
+  const [thread, setThread] = useState<ThreadItem[]>([]);
+  const nextId = useRef(0);
+  const pushTurn = useCallback((item: Omit<ThreadItem, "id">) => {
+    nextId.current += 1;
+    const id = nextId.current;
+    setThread((items) => [...items, { ...item, id }]);
+  }, []);
 
   const linkRef = useRef<WorkerLink | null>(null);
   const recordingRef = useRef<Recording | null>(null);
@@ -207,6 +223,7 @@ export function useConversation(conversation: Conversation, uiLang: Lang, videoR
       const uncertain = confirmed.signs.filter((s) => translation.uncertain.includes(s.gloss_id)).map((s) => s.gloss);
       // Text first, voice second: the hearing person reads before the audio starts.
       setMessage({ kind: "translation", text, uncertain });
+      pushTurn({ from: "deaf", kind: "translation", text, uncertain });
       dispatch({ type: "sent", text: translation[uiLang] ?? glosses.join(" ") });
       setView("hearing");
       void speak(text);
@@ -214,6 +231,7 @@ export function useConversation(conversation: Conversation, uiLang: Lang, videoR
       if (asApiError(error).code === "LLM_FAILED") {
         // Without a sentence, the hearing person still gets exactly what was signed and confirmed.
         setMessage({ kind: "glosses", glosses });
+        pushTurn({ from: "deaf", kind: "glosses", text: glosses.join(" · "), uncertain: [] });
         setVoice("unavailable");
         dispatch({ type: "sent", text: glosses.join(" ") });
         setView("hearing");
@@ -221,7 +239,7 @@ export function useConversation(conversation: Conversation, uiLang: Lang, videoR
         dispatch({ type: "send_failed" });
       }
     }
-  }, [deaf.phase, uiLang, outputLang, context.id, speak]);
+  }, [deaf.phase, uiLang, outputLang, context.id, speak, pushTurn]);
 
   const redo = useCallback(() => {
     void linkRef.current?.send({ v: 1, type: "control.reset", data: {} });
@@ -249,17 +267,19 @@ export function useConversation(conversation: Conversation, uiLang: Lang, videoR
     (phrase: Phrase) => {
       const text = phrase[outputLang];
       setMessage({ kind: "phrase", text });
+      pushTurn({ from: "deaf", kind: "phrase", text, uncertain: [] });
       dispatch({ type: "sent", text: phrase[uiLang] });
       setView("hearing");
       vibrate("messageArrived");
       void speak(text);
     },
-    [outputLang, uiLang, speak],
+    [outputLang, uiLang, speak, pushTurn],
   );
 
   const glossReply = useCallback(
     async (text: string, lang: SpeechLang) => {
       setReply({ transcript: text, status: "glossing", gloss: null });
+      pushTurn({ from: "staff", kind: "reply", text, uncertain: [] });
       try {
         const gloss = await api.gloss(text.slice(0, LIMITS.glossMaxChars), lang, context.id);
         setReply({ transcript: text, status: "ready", gloss });
@@ -270,7 +290,7 @@ export function useConversation(conversation: Conversation, uiLang: Lang, videoR
       setView("deaf");
       vibrate("messageArrived");
     },
-    [context.id],
+    [context.id, pushTurn],
   );
 
   const stopMic = useCallback(async () => {
@@ -326,6 +346,7 @@ export function useConversation(conversation: Conversation, uiLang: Lang, videoR
     setSpeechLang,
     view,
     setView,
+    thread,
     actions: {
       recordStart,
       recordStop,

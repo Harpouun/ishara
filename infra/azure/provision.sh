@@ -22,6 +22,9 @@ STORAGE="isharastore${SUFFIX}"
 LOGS="ishara-logs"
 ENV_NAME="ishara-env"
 PULL_ID="ishara-acr-pull"
+PULL_TOKEN="ishara-apps"
+PULL_SCOPE="ishara-pull"
+PULL_REPOS=(ishara-api ishara-web ishara-worker)
 SPEECH="ishara-speech"
 GH_APP="ishara-github-actions"
 PLACEHOLDER_IMAGE="mcr.microsoft.com/k8se/quickstart:latest"
@@ -63,6 +66,28 @@ PULL_PRINCIPAL=$(az identity show -g "$RG" -n "$PULL_ID" --query principalId -o 
 az role assignment create --assignee-object-id "$PULL_PRINCIPAL" --assignee-principal-type ServicePrincipal \
   --role AcrPull --scope "$ACR_ID" -o none
 
+# The Express environment ignores the identity above, so apps really pull with this token. Its
+# scope map grants read on exactly the repositories the apps run; a repository missing here makes
+# that app's first deploy fail with an unauthorized pull.
+step "Pull token $PULL_TOKEN (scope map $PULL_SCOPE: read on ${PULL_REPOS[*]})"
+if exists az acr scope-map show -r "$ACR" -n "$PULL_SCOPE"; then
+  granted=$(az acr scope-map show -r "$ACR" -n "$PULL_SCOPE" --query actions -o tsv)
+  for repo in "${PULL_REPOS[@]}"; do
+    if ! grep -qx "repositories/${repo}/content/read" <<<"$granted" ||
+       ! grep -qx "repositories/${repo}/metadata/read" <<<"$granted"; then
+      az acr scope-map update -r "$ACR" -n "$PULL_SCOPE" --add-repository "$repo" content/read metadata/read -o none
+    fi
+  done
+else
+  repo_args=()
+  for repo in "${PULL_REPOS[@]}"; do repo_args+=(--repository "$repo" content/read metadata/read); done
+  az acr scope-map create -r "$ACR" -n "$PULL_SCOPE" "${repo_args[@]}" -o none
+fi
+# Created without a password: generating one prints it, and a new one breaks the pulls of every
+# running app, so that stays a deliberate one-time step (see the output at the end).
+exists az acr token show -r "$ACR" -n "$PULL_TOKEN" ||
+  az acr token create -r "$ACR" -n "$PULL_TOKEN" --scope-map "$PULL_SCOPE" --no-passwords -o none
+
 step "Storage $STORAGE: clips/ and models/ (public read: sign clips and model files are not secret)"
 exists az storage account show -g "$RG" -n "$STORAGE" ||
   az storage account create -g "$RG" -n "$STORAGE" -l "$LOCATION" --sku Standard_LRS --kind StorageV2 \
@@ -84,23 +109,32 @@ SPEECH_KEY=$(az cognitiveservices account keys list -g "$RG" -n "$SPEECH" --quer
 # One replica always runs: scaling to zero made the first request after idle wait 10 to 30 s for a
 # cold start, longer than the front end's request timeouts.
 MIN_REPLICAS=1
+# The worker runs MediaPipe and the ONNX recogniser on CPU at 30 fps: about 2 vCPU and 4 GiB.
+WORKER_CPU=2.0
+WORKER_MEMORY=4.0Gi
+# Arguments: name, cpu, memory, max replicas, then the port for an app with public ingress.
 create_app() {
-  local name=$1 port=$2
+  local name=$1 cpu=$2 memory=$3 max=$4 port=${5:-}
   if exists az containerapp show -g "$RG" -n "$name"; then
     az containerapp update -g "$RG" -n "$name" --min-replicas "$MIN_REPLICAS" -o none
     return 0
   fi
+  local -a ingress=()
+  [ -n "$port" ] && ingress=(--ingress external --target-port "$port")
   az containerapp create -g "$RG" -n "$name" --environment "$ENV_NAME" \
-    --image "$PLACEHOLDER_IMAGE" --target-port "$port" --ingress external \
-    --min-replicas "$MIN_REPLICAS" --max-replicas 2 --cpu 0.5 --memory 1.0Gi \
+    --image "$PLACEHOLDER_IMAGE" "${ingress[@]}" \
+    --min-replicas "$MIN_REPLICAS" --max-replicas "$max" --cpu "$cpu" --memory "$memory" \
     --user-assigned "$PULL_ID_RES" -o none
 }
 
 for stage in dev prod; do
-  api="ishara-api-${stage}"; web="ishara-web-${stage}"
-  step "Apps $api and $web"
-  create_app "$api" 8000
-  create_app "$web" 8080
+  api="ishara-api-${stage}"; web="ishara-web-${stage}"; worker="ishara-worker-${stage}"
+  step "Apps $api, $web and $worker"
+  create_app "$api" 0.5 1.0Gi 2 8000
+  create_app "$web" 0.5 1.0Gi 2 8080
+  # No ingress: the worker dials out to LiveKit Cloud and nothing calls it. Without ingress there
+  # is no HTTP scale rule that could add a second replica, so one is also the maximum.
+  create_app "$worker" "$WORKER_CPU" "$WORKER_MEMORY" 1
   # Registry credentials are set by infra/azure/deploy-app.sh on an app's first deploy: the
   # Express environment rejects identity pulls and drops registry entries no image uses.
   az containerapp secret set -g "$RG" -n "$api" --secrets "azure-speech-key=${SPEECH_KEY}" -o none
@@ -143,6 +177,8 @@ Secrets (Settings > Secrets and variables > Actions):
   AZURE_CLIENT_ID=$APP_ID
   AZURE_TENANT_ID=$(az account show --query tenantId -o tsv)
   AZURE_SUBSCRIPTION_ID=$(az account show --query id -o tsv)
+  ACR_PULL_PASSWORD: password of ACR token $PULL_TOKEN, only while it has none (a new one breaks
+    running pulls): az acr token credential generate -r $ACR -n $PULL_TOKEN --password1
 Variables:
   AZURE_RG=$RG
   ACR_NAME=$ACR
@@ -154,5 +190,6 @@ URLs:
   dev  api  https://ishara-api-dev.${DOMAIN}
   prod web  https://ishara-web-prod.${DOMAIN}
   prod api  https://ishara-api-prod.${DOMAIN}
+  workers   ishara-worker-dev, ishara-worker-prod (no URL: they dial out to LiveKit)
   blob      ${BLOB}
 OUT

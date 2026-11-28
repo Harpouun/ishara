@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Points one environment's Container Apps at the provider keys and the model version (ADR-013).
+# Points one environment's Container Apps at the provider keys and the model version (ADR-014).
 # Run after provision.sh, from the repo root in bash (Git Bash on Windows), with Azure CLI logged in:
 #   STAGE=dev  LIVEKIT_URL=... LIVEKIT_API_KEY=... infra/azure/configure.sh
 #   STAGE=prod DRY_RUN=1 ... infra/azure/configure.sh
@@ -104,8 +104,9 @@ fi
 model=0
 if [ -n "$MODEL_VERSION" ]; then
   model=1
-  [[ $MODEL_VERSION =~ ^[a-z0-9][a-z0-9.-]{0,47}$ ]] ||
-    problem "MODEL_VERSION must match ^[a-z0-9][a-z0-9.-]{0,47}$"
+  # Same rule as worker/config.py: the version becomes a path segment of every download URL.
+  [[ $MODEL_VERSION =~ ^[a-z0-9][a-z0-9._-]{0,47}$ && $MODEL_VERSION != *..* ]] ||
+    problem "MODEL_VERSION must match ^[a-z0-9][a-z0-9._-]{0,47}$ without '..'"
 fi
 
 if [ "$STAGE" = prod ]; then
@@ -130,8 +131,10 @@ BLOB="https://${STORAGE}.blob.core.windows.net"
 API="ishara-api-${STAGE}"
 WEB_ORIGIN="https://ishara-web-${STAGE}.${DOMAIN}"
 WORKER="ishara-worker-${STAGE}"
-exists az containerapp show -g "$RG" -n "$API" || fail "$API not found in $RG: run provision.sh first"
-printf '  api=%s  storage=%s  domain=%s\n' "$API" "$STORAGE" "$DOMAIN"
+for app in "$API" "$WORKER"; do
+  exists az containerapp show -g "$RG" -n "$app" || fail "$app not found in $RG: run provision.sh first"
+done
+printf '  api=%s  worker=%s  storage=%s  domain=%s\n' "$API" "$WORKER" "$STORAGE" "$DOMAIN"
 
 step "Checks before any write"
 # Body and status stay in memory: with MSYS_NO_PATHCONV, native curl cannot resolve /tmp or /dev/null.
@@ -153,6 +156,14 @@ print(len(vocab) if isinstance(vocab, list) else "not-a-list")')
   [[ $signs =~ ^[0-9]+$ ]] || fail "$VOCAB_URL is not a JSON list ($signs)"
   [ "$signs" -gt 2 ] || fail "$VOCAB_URL has $signs entries; entries 0 and 1 are blank and false start, so it has no signs"
   printf '  vocab.json: %s entries\n' "$signs"
+  # The worker downloads these at startup (worker/models.py) and does not run without them.
+  for file in manifest.json "recogniser-${MODEL_VERSION}.onnx" holistic_landmarker.task; do
+    reply=$(fetch -I "${BLOB}/models/${MODEL_VERSION}/${file}")
+    status=${reply##*$'\n'}
+    [ "$status" = 200 ] ||
+      fail "${BLOB}/models/${MODEL_VERSION}/${file} answered HTTP ${status:-none}: the worker needs it; upload it first"
+  done
+  echo "  worker files: manifest.json, recogniser-${MODEL_VERSION}.onnx, holistic_landmarker.task"
 fi
 
 if [ "$tts" = 1 ] && [ "$ELEVENLABS_PROBE" = 1 ]; then
@@ -200,6 +211,20 @@ mocks=()
 [ "$src_llm" = missing ] && mocks+=(llm)
 [ "$src_tts" = missing ] && mocks+=(tts)
 MOCKS=$(IFS=,; echo "${mocks[*]}")
+
+# The worker has no mock mode: worker/config.py refuses to start without LiveKit and a model, so
+# the summary says which of the two it still lacks after this run, counting values it already has.
+worker_env=$(az containerapp show -g "$RG" -n "$WORKER" --query 'properties.template.containers[0].env[].name' -o tsv)
+worker_secrets=$(az containerapp secret list -g "$RG" -n "$WORKER" --query '[].name' -o tsv)
+worker_has() { printf '%s\n%s\n' "$worker_env" "$worker_secrets" | grep -qx "$1"; }
+worker_missing=()
+if [ "$livekit" = 0 ] && ! { worker_has LIVEKIT_URL && worker_has LIVEKIT_AGENT_NAME &&
+                             worker_has livekit-api-key && worker_has livekit-api-secret; }; then
+  worker_missing+=(livekit)
+fi
+if [ "$model" = 0 ] && ! { worker_has MODEL_BASE_URL && worker_has MODEL_VERSION; }; then
+  worker_missing+=(model)
+fi
 
 # Applies secrets and env vars to one app. Secret changes reach running replicas only through a new
 # revision, so the active one is restarted when the update did not create one.
@@ -279,9 +304,7 @@ fi
 configure_app "$API" "${args[@]}"
 
 step "Worker $WORKER"
-if ! exists az containerapp show -g "$RG" -n "$WORKER"; then
-  echo "  $WORKER does not exist yet: skipped. Re-run this script once the worker app is created."
-elif [ "$livekit" = 0 ] && [ "$model" = 0 ]; then
+if [ "$livekit" = 0 ] && [ "$model" = 0 ]; then
   echo "  No LiveKit or model input: worker left unchanged."
 else
   args=(--env "MODEL_BASE_URL=${BLOB}/models" --env DEVICE=cpu)
@@ -335,5 +358,10 @@ row llm "$(state "$src_llm")" "$src_llm${expected:+ (model $expected)}"
 row stt real "existing secret azure-speech-key"
 row tts "$(state "$src_tts")" "$src_tts"
 printf '  MOCK_PROVIDERS=%s\n' "${MOCKS:-<removed>}"
+if [ ${#worker_missing[@]} -eq 0 ]; then
+  echo "  $WORKER: configured (LiveKit and model)"
+else
+  echo "  $WORKER: cannot start until it also gets: ${worker_missing[*]}"
+fi
 [ "$DRY_RUN" = 1 ] && echo "  Dry run: nothing in Azure was changed."
 exit 0

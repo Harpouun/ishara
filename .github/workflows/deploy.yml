@@ -70,6 +70,17 @@ jobs:
           docker push "$image"
           infra/azure/deploy-app.sh "ishara-web-$STAGE" "$image"
 
+      # Built from the repo root: the image installs the ishara package from ai/ (one feature
+      # pipeline for training and serving). The worker has no ingress, so the API smoke test
+      # below is the only HTTP check.
+      - name: Worker image
+        if: hashFiles('worker/Dockerfile') != ''
+        run: |
+          image="$ACR.azurecr.io/ishara-worker:$SHA"
+          docker build --provenance=false --sbom=false -f worker/Dockerfile -t "$image" .
+          docker push "$image"
+          infra/azure/deploy-app.sh "ishara-worker-$STAGE" "$image"
+
       - name: Smoke test
         if: hashFiles('backend/Dockerfile') != ''
         run: |

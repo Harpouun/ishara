@@ -1,0 +1,79 @@
+[
+  {
+    "id": "i_am_deaf",
+    "icon": "ear_off",
+    "darija": "أنا ما كنسمعش",
+    "arabic": "أنا أصم",
+    "french": "Je suis sourd"
+  },
+  {
+    "id": "need_document",
+    "icon": "document",
+    "darija": "بغيت وثيقة",
+    "arabic": "أحتاج وثيقة",
+    "french": "J'ai besoin d'un document"
+  },
+  {
+    "id": "which_papers",
+    "icon": "document",
+    "darija": "شنو هوما الوراق اللي خاصني؟",
+    "arabic": "ما هي الوثائق المطلوبة؟",
+    "french": "Quels papiers faut-il ?"
+  },
+  {
+    "id": "when_ready",
+    "icon": "clock",
+    "darija": "إمتى تكون واجدة؟",
+    "arabic": "متى ستكون جاهزة؟",
+    "french": "Quand sera-t-elle prête ?"
+  },
+  {
+    "id": "where_to_go",
+    "icon": "signpost",
+    "darija": "فين خاصني نمشي؟",
+    "arabic": "إلى أين يجب أن أذهب؟",
+    "french": "Où dois-je aller ?"
+  },
+  {
+    "id": "write_it",
+    "icon": "pencil",
+    "darija": "كتبها ليا عافاك",
+    "arabic": "اكتبها لي من فضلك",
+    "french": "Écrivez-le-moi, s'il vous plaît"
+  },
+  {
+    "id": "repeat",
+    "icon": "repeat",
+    "darija": "عاود عافاك",
+    "arabic": "أعد من فضلك",
+    "french": "Pouvez-vous répéter, s'il vous plaît ?"
+  },
+  {
+    "id": "slower",
+    "icon": "slow",
+    "darija": "بشوية عافاك",
+    "arabic": "ببطء من فضلك",
+    "french": "Plus lentement, s'il vous plaît"
+  },
+  {
+    "id": "yes",
+    "icon": "check",
+    "darija": "إيه",
+    "arabic": "نعم",
+    "french": "Oui"
+  },
+  {
+    "id": "no",
+    "icon": "cross",
+    "darija": "لا",
+    "arabic": "لا",
+    "french": "Non"
+  },
+  {
+    "id": "thank_you",
+    "icon": "heart",
+    "darija": "شكرا",
+    "arabic": "شكرا",
+    "french": "Merci"
+  }
+]

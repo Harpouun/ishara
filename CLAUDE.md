@@ -156,6 +156,7 @@ backend/       FastAPI API (Haroun). Holds all third-party keys
 worker/        LiveKit inference worker (Haroun plumbing, Fatih recognition)
 ai/            `ishara` package: features, models, data prep, train, eval, export (Fatih)
 contracts/     openapi.json (routes + data-channel messages), examples.json, validate.py (shared, contract first)
+infra/         Azure provisioning script and the front end's nginx image (Haroun)
 CLAUDE_DOCS/   reference docs for agents and reviewers
 docs/          pitch assets and diagrams
 .github/       CI workflows, PR template
@@ -230,6 +231,7 @@ Read before working on the relevant area:
 - `CLAUDE_DOCS/decisions.md`: why each technical choice was made
 - `CLAUDE_DOCS/git-workflow.md`: branches, commits, PRs, releases, branch protection
 - `CLAUDE_DOCS/env-vars.md`: every environment variable per app
+- `CLAUDE_DOCS/llm-integration.md`: what the API sends the LLM, what it checks, and what prompts and `vocab.json` must provide
 
 Each folder also has its own `CLAUDE.md` with area-specific rules; it adds to this file and never overrides it.
 

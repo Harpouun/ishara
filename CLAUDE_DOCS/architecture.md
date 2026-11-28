@@ -112,13 +112,55 @@ frame (RGB, 30fps)
 
 ## Deployment
 
+Everything runs in resource group `ishara-rg`, region `spaincentral` (ADR-013). `infra/azure/provision.sh` creates it.
+
 | Component | Target | Deployed from |
 |---|---|---|
-| Front end | Azure Static Web Apps (static export) | `dev` -> preview environment, `main` -> production |
-| API | Azure Container Apps, image from GitHub Container Registry | `dev` -> `ishara-api-dev`, `main` -> `ishara-api` |
-| Worker | Docker image; GPU host chosen by Fatih (candidates: Azure Container Apps serverless GPU, Modal, RunPod). CPU locally until then | Same tags as the API |
+| Front end | Container App `ishara-web-dev` / `ishara-web-prod`: static export served by nginx (`infra/web/`) | `deploy` workflow: `dev` to dev, `main` to prod |
+| API | Container App `ishara-api-dev` / `ishara-api-prod` (`backend/Dockerfile`) | Same workflow |
+| Images | Azure Container Registry `isharaacr<suffix>`, built with Docker on the Actions runner (ACR Tasks are not permitted on Azure for Students), pulled by managed identity `ishara-acr-pull` | Tagged with the commit SHA |
+| Worker | Not deployed yet. Docker image; GPU host chosen by Fatih. CPU locally until then | |
 | LiveKit | LiveKit Cloud, one project per environment | Manual config |
-| Clips, models | Azure Blob Storage | Uploaded by `ai/` scripts; never by CI on pull requests |
+| Clips, models | Storage `isharastore<suffix>`: `clips/<gloss_id>.mp4`, `models/<version>/vocab.json` (public read) | Uploaded by `ai/` scripts; never by CI on pull requests |
+| Speech | Cognitive Services `ishara-speech` (F0) in `germanywestcentral`: Speech is not offered in Spain Central | Key stored as Container Apps secret `azure-speech-key` |
+
+**Pipeline** (`.github/workflows/`):
+- `ci` runs on every pull request and push: files under 5 MB, `contracts/validate.py`, back-end and front-end checks. It is the required status check.
+- `deploy` runs only after `ci` succeeds on a push to `dev` or `main`. It builds both images with Docker, pushes them to the registry, rolls the apps to the new revision and checks `/api/v1/health`. Pull requests never get Azure credentials.
+- `release-model` (manual) points an API environment at `models/<version>/` by setting `MODEL_VERSION` and `VOCAB_URL`, then waits for `/health` to report the version. No code change or rebuild.
+
+Provider keys live only as Container Apps secrets. `dev` may mock providers that have no key yet (`MOCK_PROVIDERS`); `prod` refuses to start with any mock.
+---
+
+## API implementation (`backend/`)
+
+As built in `feat/be-api`.
+
+```
+app/main.py          app factory: middleware, CORS, error handlers, routers under /api/v1
+app/config.py        Settings (env) and every limit, timeout and policy constant
+app/middleware.py    request ids, content-free access log, security headers, body caps, last-resort 500
+app/errors.py        contract error format; one handler per failure kind
+app/ratelimit.py     slowapi limits keyed on client IP (TRUSTED_PROXY_HOPS)
+app/multipart.py     in-memory multipart parser for /asr (audio is never spooled to disk)
+app/routers/         catalog (health, contexts, phrases), conversation (sessions, translate, gloss), speech (asr, tts)
+app/schemas/         Pydantic models mirroring contracts/openapi.json
+app/services/        livekit, llm, translation, glossing, stt, tts, vocab, prompts, catalog, mock, container
+app/data/            contexts.json, phrases/<context>.json
+```
+
+- **Providers** sit behind `SessionProvider`, `LLMProvider`, `Translator`, `Glosser`, `STTProvider` and `TTSProvider`. `services/container.py` builds the real set or the mock set once at startup and closes the clients on shutdown.
+- **Mock mode** (`APP_ENV` local or dev, never prod; `MOCK_PROVIDERS=1`, or a list such as `livekit,llm,tts` to mock only some providers) answers from `contracts/examples.json`. `/tts` returns a short silent MP3 and `/sessions` refreshes `expires_at`. Contexts and phrases always come from `app/data/`. Request validation runs in both modes.
+- **Startup** fetches `vocab.json` from `VOCAB_URL` and fails if it cannot. Expected shape: a JSON array of `{"index", "gloss_id", "gloss"}` with indices `0..n-1` in order. Entries 0 and 1 (blank, false start) are never valid output.
+- **`/sessions`** creates room `conv-<uuid4>` (at most 2 participants, the counter device and the worker; empty timeout 300 s). It dispatches `LIVEKIT_AGENT_NAME` with metadata `{"context"}`, then mints the browser token: TTL 30 min, join that room only, publish camera and microphone, publish data, no subscribe, no admin, list, create or record grants. If dispatch fails the room is deleted and the client gets `LIVEKIT_FAILED`.
+- **LLM requests** (`services/llm.py`). The system prompt is `app/prompts/<name>.md` and holds no request data. The first user turn starts with an optional trusted reference block (the vocabulary for `/gloss`, prompt-cached), followed by the request data in tags:
+  - `/translate`: `<context>pharmacy</context>` and `<signs>[{"position","gloss_id","gloss","uncertain"}]</signs>`. Gloss labels come from `vocab.json`, never from the request, and every `gloss_id` must be in the vocabulary.
+  - `/gloss`: `<vocabulary>[{"gloss_id","gloss"}]</vocabulary>`, then `<context>`, `<language>` and `<transcript>`. `<` and `>` in the transcript are replaced so it cannot close its tag.
+  - Output is constrained by a JSON schema, parsed with Pydantic and checked against the rules in `security.md`. `/gloss` also rejects `fingerspell` and `unknown` entries that do not appear in the transcript. On any failure the model's answer and a `<rejection>` reason are appended and the model is asked once more, then `LLM_FAILED`. All attempts share one budget (`LLM_BUDGET_S`, 12 s); each attempt is capped at the smaller of `LLM_TIMEOUT_S` and the time left, and no retry starts with under 2 s left, so the API always answers before the front end's 14 s timeout. A missing prompt file is `LLM_FAILED`, logged as `prompt_missing`.
+- **`/asr`** uses Azure AI Speech fast transcription, which accepts webm/opus (ADR-009). The format is sniffed from the bytes. Audio over 30 s, judged by the duration Azure reports, is `PAYLOAD_TOO_LARGE`. Confidence is the duration-weighted mean over phrases.
+- **`/tts`** streams ElevenLabs MP3. Provider errors are detected before the first byte, so they are always `TTS_FAILED`; a stream cut midway is logged and the UI keeps the text.
+- **Logs** are JSON with an allowlist of fields (request id, route template, status, latency, error code and reason). Uvicorn's access log is disabled because it prints raw paths.
+- **Image**: `docker build -f backend/Dockerfile .` from the repo root. Python 3.11 slim, non-root user, dependencies pinned in `backend/requirements.lock`.
 
 ---
 
@@ -138,5 +180,9 @@ Full requirements in `security.md`.
 ---
 
 ## Change Log
+- 2026-11-28 05:30 UTC | Deployment section rewritten for Container Apps in Spain Central, ACR and the three workflows | Haroun (feat/be-api)
+- 2026-11-28 04:00 UTC | Mock mode can be enabled per provider | Haroun (feat/be-api)
+- 2026-11-28 03:05 UTC | LLM calls run inside one overall time budget | Haroun (feat/be-api)
+- 2026-11-28 02:10 UTC | Added the API implementation section (modules, mock mode, vocab.json shape, LiveKit room and grant policy, LLM request format, ASR and TTS behaviour) | Haroun (feat/be-api)
 - 2026-11-28 00:50 UTC | Camera start: ideal 30 fps + measured check instead of hard min | Fatih review
 - 2026-11-28 00:30 UTC | Initial architecture seeded from team brief (server-side recognition via LiveKit, Azure hosting) | Fatih

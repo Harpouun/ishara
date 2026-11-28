@@ -113,5 +113,6 @@ On rejection: retry once with the validation error appended, then return `LLM_FA
 ---
 
 ## Change Log
+- 2026-11-28 03:30 UTC | examples.json: sixth context `public` ("Lieu public"); Darija labels use Arabic place names instead of French loanwords. Proposed by Zakaria, approved by Fatih; backend serves it from app/data | Haroun (feat/be-api) |
 - 2026-11-28 00:50 UTC | Added machine-readable contract (contracts/openapi.json, examples.json, validate.py); data-channel envelope {v, type, data}; worker error codes; measured_fps on quality.warning | Fatih review
 - 2026-11-28 00:30 UTC | Contract v1 seeded: added /sessions, /contexts, /tts and the data-channel protocol; /recognize removed (recognition runs in the worker over LiveKit) | Fatih

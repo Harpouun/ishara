@@ -62,7 +62,30 @@
 - **Alternatives:** Separate staging branch (rejected), trunk-only (less reviewable).
 - **Status:** Accepted
 
+### ADR-009: Azure fast transcription for `/asr`
+- **Date:** 2026-11-28
+- **Decision:** `/asr` calls the Azure AI Speech fast transcription API (`speechtotext/transcriptions:transcribe`, api-version 2024-11-15), not the short-audio REST endpoint.
+- **Why:** Chromium's MediaRecorder produces webm/opus. The short-audio endpoint accepts only WAV and OGG/Opus, so it would need server-side transcoding (ffmpeg in the image) or a browser-specific recorder. Fast transcription takes webm, ogg and wav directly and returns the duration and per-phrase confidence.
+- **Alternatives:** Short-audio REST plus ffmpeg transcoding (more code and a native dependency); the Speech SDK (heavier, file and stream oriented).
+- **Status:** Accepted. `ar-MA` support on fast transcription must be confirmed with the real key (`known-issues.md` #8)
+
+### ADR-010: Schema-constrained output instead of temperature 0
+- **Date:** 2026-11-28
+- **Decision:** LLM calls send no `temperature`. Output is constrained by a JSON schema (`output_config.format`) at `effort: low`, then validated by Pydantic and the content rules, with one retry.
+- **Why:** Claude Haiku 5.5 rejects any non-default sampling parameter with HTTP 400, so "temperature 0" cannot be sent. The schema plus validation gives what temperature 0 was for: well-formed output that adds nothing unsigned.
+- **Alternatives:** An older model that accepts `temperature`.
+- **Status:** Proposed (Haroun). Needs Fatih's approval because it changes the LLM rule in `security.md` and `backend/CLAUDE.md`
+
+### ADR-013: Everything on Azure Container Apps in Spain Central
+- **Date:** 2026-11-28
+- **Decision:** The API and the front end both run as Container Apps in one environment in `spaincentral` (`ishara-api-dev|prod`, `ishara-web-dev|prod`). The front end is the Next.js static export served by nginx (`infra/web/`). Images are built with Docker on the GitHub Actions runner, pushed to Azure Container Registry, and pulled by a managed identity (the subscription does not permit ACR Tasks, so `az acr build` is not available). GitHub Actions signs in to Azure with OIDC through a user-assigned managed identity with federated credentials (the university tenant does not allow app registrations). Speech lives in `germanywestcentral`, the nearest allowed region offering it. `infra/azure/provision.sh` creates everything.
+- **Why:** The Azure for Students subscription only allows `spaincentral`, `belgiumcentral`, `germanywestcentral`, `austriaeast` and `italynorth`, and Static Web Apps is offered in none of them. Container Apps with nginx keeps the CSP and Permissions-Policy headers `security.md` requires, scales to zero in dev, and puts both apps next to each other. Spain Central is the allowed region closest to Morocco and also offers Speech. ACR with a managed identity avoids a long-lived registry password that GitHub Container Registry would need for a private repo. OIDC avoids storing an Azure password in GitHub.
+- **Alternatives:** Storage static website (no custom headers without Front Door); GitHub Container Registry (needs a PAT stored in Azure).
+- **Status:** Accepted. Supersedes the Static Web Apps and GitHub Container Registry parts of ADR-002
+
 ---
 
 ## Change Log
+- 2026-11-28 05:30 UTC | ADR-013: Container Apps in Spain Central for API and front end, ACR, OIDC | Haroun (feat/be-api)
+- 2026-11-28 02:10 UTC | ADR-009 (Azure fast transcription), ADR-010 (schema-constrained output instead of temperature 0, proposed) | Haroun (feat/be-api)
 - 2026-11-28 00:30 UTC | ADR-001 to ADR-008 recorded from team decisions | Fatih

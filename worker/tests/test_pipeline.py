@@ -18,7 +18,7 @@ from livekit import rtc
 
 from worker.agent import frame_input
 from worker.messages import encode
-from worker.pipeline import CaptureClock, FpsMeter, SignPipeline
+from worker.pipeline import CaptureClock, FpsMeter, SignPipeline, upright_aspect
 
 FPS = 30.0
 POLL_S = 0.001
@@ -314,3 +314,17 @@ def test_capture_clock_never_goes_back_when_a_track_restarts():
     restarted = clock.seconds(100, received_s=1.6)
     assert restarted >= last
     assert clock.seconds(1_000_100, received_s=1.7) == pytest.approx(restarted + 1.0)
+
+
+@pytest.mark.parametrize(
+    ("height", "width", "rotation_deg", "aspect"),
+    [
+        (1280, 720, 0, 720 / 1280),
+        (720, 1280, 90, 720 / 1280),
+        (720, 1280, 270, 720 / 1280),
+        (720, 1280, 0, 1280 / 720),
+    ],
+)
+def test_upright_aspect_follows_the_frame_once_turned_upright(height, width, rotation_deg, aspect):
+    rgb = np.zeros((height, width, 3), np.uint8)
+    assert upright_aspect(rgb, rotation_deg) == pytest.approx(aspect)

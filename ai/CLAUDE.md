@@ -27,7 +27,7 @@ Python 3.11, NumPy, MediaPipe (pose, hands, face landmarks), PyTorch, ONNX + ONN
 - Seeds fixed; configs in `configs/*.yaml`; each run writes its config, metrics and git SHA to `AI_RUNS_DIR`.
 - Export: ONNX with fixed input shapes, `vocab.json`, `manifest.json` (model type, input shape, feature version, confidence threshold, held-out metrics, dataset credits). `python -m ishara.export --check` must pass parity against PyTorch.
 - Model: one encoder (64 x FEATURE_DIM, 3 depthwise Conv1D blocks + 2 Transformer layers, 256-d unit embedding) recognising signs by cosine to MSL reference clips; pause segmenter between signs; CTC deferred. See ADR-011. No synthetic or self-recorded data.
-- The worker imports only the runtime: `ishara.features.extract.HolisticExtractor`, `ishara.segment.PauseSegmenter`, `ishara.recognise.Recogniser` (numpy, onnxruntime, mediapipe; no torch).
+- The worker imports only the runtime: `ishara.features.extract.HolisticExtractor`, `ishara.segment.PauseSegmenter`, `ishara.recognise.Recogniser` (numpy, onnxruntime, mediapipe; no torch). The worker passes each frame's capture time in seconds and its rotation metadata; it does not rotate, resize or resample frames itself.
 - LLM prompts for `/translate` and `/gloss` live in `backend/app/prompts/` (versioned files); Fatih owns their content.
 
 ## Structure (target)
@@ -39,7 +39,7 @@ src/ishara/segment/      pause.py (hands-down pause segmenter)
 src/ishara/models/       encoder.py (Encoder, CosFace, PrototypeRecogniser), dtw.py (baseline)
 src/ishara/data/         hf_landmarks.py, msl.py, clips.py, packed.py, augment.py, splits.py
 src/ishara/recognise.py  runtime for the worker (ONNX -> contract recognition JSON)
-src/ishara/train.py, eval.py, eval_segmentation.py, export.py, deploy.py
+src/ishara/train.py, eval.py, eval_segmentation.py, eval_robustness.py, export.py, deploy.py
 configs/                 *.yaml
 reports/                 vocab_counts.csv, eval summaries (small text files only)
 tests/                   feature shape and normalisation tests, export parity test

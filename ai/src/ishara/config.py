@@ -12,10 +12,11 @@ ENCODER_DROPOUT = 0.1
 FEATURE_CLIP = 10.0  # normalised coordinates beyond this are tracking errors
 
 # Pause segmenter (the deaf person lowers their hands briefly after each sign)
-REST_FRAMES = 8  # about 0.27 s of hands down ends a sign
-MESSAGE_END_FRAMES = 45  # about 1.5 s of hands down ends the message
-MIN_SIGN_FRAMES = 8  # shorter pieces are reported as removed (no_sign)
-MAX_SIGN_FRAMES = 150  # a sign longer than 5 s is cut
+# Durations in seconds, measured on frame timestamps, so they hold at any camera frame rate.
+REST_S = 0.25  # hands down this long after the last raised frame ends a sign
+MESSAGE_END_S = 1.5  # hands down this long ends the message
+MIN_SIGN_S = 0.2  # shorter raised pieces are reported as removed (no_sign)
+MAX_SIGN_S = 5.0  # a sign held longer is cut
 MAX_SEGMENT_FRAMES = 1024  # contract: bounded buffer per message
 REST_LINE_SHOULDER_WIDTHS = 1.4  # wrist this far below the shoulders counts as hands down
 
@@ -38,6 +39,7 @@ AUG_SCALE = (0.85, 1.15)
 AUG_SHEAR = 0.1
 AUG_SHIFT = 0.05
 AUG_SPEED = (0.7, 1.4)
+AUG_MIN_FRAMES = 8  # speed augmentation never shrinks a clip below this
 AUG_JITTER = 0.003
 AUG_MIRROR_P = 0.5
 AUG_HAND_DROP_P = 0.3

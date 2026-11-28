@@ -108,6 +108,36 @@ frame (RGB, 30fps)
 - Training data and the server pass through the same `ishara.features` code. The MSL dataset's own .npy keypoints are not used directly: they lack face points and come from a different extractor. Features are re-extracted from the source videos.
 - Models export to ONNX with fixed input shapes, plus `vocab.json` (API shape: 0 blank, 1 false start, signs from 2) and `manifest.json` (model type, input shape, feature version, confidence threshold, held-out metrics, credits). `ishara.recognise.Recogniser` refuses a model whose feature version or feature size differs from the installed `ishara` package. See ADR-011.
 
+### Worker as built (`worker/`)
+
+```
+python -m worker dev|start   (worker/__main__.py)
+  config.Settings from env -> models.model_artifacts:
+     download manifest.json, check model_version + feature_version against ishara  (else exit MODEL_LOAD_FAILED)
+     download vocab.json, recogniser-<v>.onnx, holistic_landmarker.task (sha256 from the manifest)
+     load ishara.recognise.Recogniser once as a check, then register with LiveKit as LIVEKIT_AGENT_NAME
+  job process prewarm: Recogniser + recognition thread pool (2 threads)
+  per dispatched room (agent.RoomSession):
+     dispatch metadata {"context"} validated; connect with auto-subscribe off
+     worker.ready to every participant as it joins
+     subscribe only to the first video track named sign-cam; a re-published sign-cam (camera retry) is picked up again
+     rtc.VideoStream(RGB24, ring buffer of 2) -> pipeline.SignPipeline.offer (drops the oldest frame when full)
+  pipeline.SignPipeline (one per sign-cam stream):
+     frames above 1920x1080 subsampled; one extraction thread per stream (MediaPipe VIDEO mode is stateful):
+        ishara HolisticExtractor -> ishara PauseSegmenter (1024-frame cap per message lives there)
+     each Sign -> Recogniser.recognise_sign on the shared pool
+     one ordered result loop: signing.started, recognition.partial per sign, signing.ended, recognition.final
+     every Recognition validated against the contract model before it is sent; topic ishara, reliable
+     effective fps over 2 s < MIN_FPS -> quality.warning low_fps (throttled to one per 10 s)
+     extraction or recognition failure -> error PIPELINE_FAILED, segment discarded, stream continues
+  browser data: only v=1 control.* passes validation (control.reset discards the segment, control.context updates
+  the session context); anything else is dropped and logged by type only
+```
+
+- Timestamps (`t`, segmenter time) are seconds since the worker joined the room, from the receive clock; MediaPipe gets strictly increasing milliseconds derived from them.
+- Logs carry room, segment id, timings, model version, dropped-frame counts and exception types. Never glosses, keypoints or exception messages (validation errors quote their input).
+- The context is held per session but not used by the recogniser: the vocabulary is the same for every context today.
+
 ---
 
 ## Deployment
@@ -116,7 +146,7 @@ frame (RGB, 30fps)
 |---|---|---|
 | Front end | Azure Static Web Apps (static export) | `dev` -> preview environment, `main` -> production |
 | API | Azure Container Apps, image from GitHub Container Registry | `dev` -> `ishara-api-dev`, `main` -> `ishara-api` |
-| Worker | Docker image; GPU host chosen by Fatih (candidates: Azure Container Apps serverless GPU, Modal, RunPod). CPU locally until then | Same tags as the API |
+| Worker | Docker image `worker/Dockerfile` (python:3.11-slim, CPU onnxruntime, non-root, `python -m worker start`, health check on 8081), built from the repo root. GPU host chosen by Fatih (candidates: Azure Container Apps serverless GPU, Modal, RunPod); the CPU image runs anywhere until then | Same tags as the API |
 | LiveKit | LiveKit Cloud, one project per environment | Manual config |
 | Clips, models | Azure Blob Storage | `python -m ishara.deploy` by the AI lead; never by CI on pull requests |
 
@@ -138,6 +168,7 @@ Full requirements in `security.md`.
 ---
 
 ## Change Log
+- 2026-11-28 14:50 UTC | Worker as built: start-up model checks, sign-cam subscription, threaded pipeline with bounded queues, ordered data-channel output, Docker image | Haroun (feat/wk-plumbing)
 - 2026-11-28 13:45 UTC | Blob layout for model folders and clips; deploy script | Fatih (feat/ai-recogniser)
 - 2026-11-28 13:30 UTC | Recognition pipeline replaced with the implemented one: pause segmenter + embedding recogniser with prototypes (ADR-011) | Fatih (feat/ai-recogniser)
 - 2026-11-28 00:50 UTC | Camera start: ideal 30 fps + measured check instead of hard min | Fatih review

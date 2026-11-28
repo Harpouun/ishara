@@ -21,7 +21,7 @@
 | 7 | Low | **Darija STT quality unknown** (Azure `ar-MA`) | `backend/` | Typed input is the fallback path in the UI |
 | 8 | Medium | **Signs must be separated by a brief hands-down pause.** Without a pause the sign error rate is 48% against 28% with one (`ai/reports/eval-2026-11-28.md`) | `ai/`, `frontend/` | UI instruction "lower your hands after each sign" (Zakaria). CTC once continuous MoSL data exists |
 | 9 | Medium | **Pre-training data licences unconfirmed** (KSL, MINDS-Libras, LIBRAS-UFOP, INCLUDE-50 via Hugging Face) | `ai/` | Fine for the demo; confirm before public release; credits in the model manifest |
-| 10 | High | **Worker not implemented.** No service loads the recogniser yet | `worker/` | `ishara.features`, `ishara.segment`, `ishara.recognise` are ready to import (see `ai/CLAUDE.md`) |
+| 10 | High | **Worker not yet run against LiveKit with a real model.** `worker/` is implemented and unit-tested on synthetic keypoints and a tiny ONNX model; no end-to-end run with the dev LiveKit project, the exported model and a phone camera yet, so CPU fps and end-of-signing to `recognition.final` latency are unmeasured | `worker/` | Run `python -m worker dev`, sign 3 known signs, record the latency (worker/CLAUDE.md, "Verify") |
 
 ---
 
@@ -56,6 +56,7 @@
 ---
 
 ## Change Log
+- 2026-11-28 14:50 UTC | #10 narrowed: worker implemented, live end-to-end run still pending | Haroun (feat/wk-plumbing)
 - 2026-11-28 13:30 UTC | #1 updated with real counts and accuracy; #3 fixed (features re-extracted from MSL videos); #4 reworded; added #8 pause requirement, #9 pre-training licences, #10 worker missing | Fatih (feat/ai-recogniser)
 - 2026-11-28 00:50 UTC | 30 fps rule clarified (measure, never hard min) | Fatih review
 - 2026-11-28 00:30 UTC | Initial issues, intentional decisions and deferred list from team decisions D1 to D15 | Fatih

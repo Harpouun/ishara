@@ -1,0 +1,54 @@
+[build-system]
+requires = ["setuptools>=75"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "ishara-worker"
+version = "0.1.0"
+description = "Ishara inference worker: joins each LiveKit conversation room and runs the MoSL recogniser"
+requires-python = ">=3.11"
+# The ishara package (../ai) is installed first, editable locally and from the repo in Docker
+# (CLAUDE.md, "Commands"); it brings numpy, onnxruntime and mediapipe.
+dependencies = [
+    "livekit-agents>=1.2,<2",
+    "livekit>=1.0,<2",
+    "onnxruntime>=1.18,<2",
+    "numpy>=1.26,<3",
+    "pydantic>=2.9,<3",
+    "pydantic-settings>=2.6,<3",
+    "httpx>=0.27,<1",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=8,<10",
+    "ruff>=0.17,<0.18",
+    "jsonschema>=4.22,<5",
+    # Builds the tiny test model in tests/; the worker itself never needs it.
+    "onnx>=1.16,<2",
+]
+
+[tool.setuptools]
+# The project root is the package itself, so `python -m worker` works from here and from
+# the repo root.
+package-dir = { "worker" = "." }
+packages = ["worker"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+extend-exclude = [".venv"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "S", "ASYNC", "RUF", "SIM", "PT"]
+
+[tool.ruff.lint.isort]
+known-first-party = ["worker"]
+known-third-party = ["ishara"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["S101"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"

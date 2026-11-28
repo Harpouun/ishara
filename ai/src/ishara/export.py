@@ -1,0 +1,171 @@
+"""Export the deployable recogniser into one directory the worker loads as a whole:
+recogniser-<version>.onnx, vocab.json (API shape), manifest.json, holistic_landmarker.task (MediaPipe).
+
+python -m ishara.export --run <run dir> --vocab configs/vocab-v1.json --version isolated-a-0.1 --out <dir>
+    --landmarker <holistic_landmarker.task>
+python -m ishara.export --check --run <run dir> --vocab configs/vocab-v1.json --out <dir>/<version>
+    re-runs ONNX vs PyTorch parity on the test input of an existing export.
+"""
+
+import argparse
+import hashlib
+import json
+import shutil
+import sys
+import time
+from pathlib import Path
+
+import numpy as np
+import torch
+
+from ishara import config as C
+from ishara.data.msl import norm_gloss
+from ishara.data.packed import load_packed
+from ishara.features import FACE_POINTS, FEATURE_DIM, POSE_POINTS, __feature_version__, model_input
+from ishara.models.encoder import Encoder, PrototypeRecogniser
+from ishara.recognise import FIRST_SIGN_INDEX, LANDMARKER_FILE, softmax
+from ishara.train import embed
+
+PARITY_TOLERANCE = 1e-4
+OPSET = 17
+CALIBRATION_EPISODES = 300
+CREDITS = [
+    "MSL dataset: Maarouf et al., 2025, Mendeley Data, doi:10.17632/85hhbtykrp, CC BY 4.0 (reference clips)",
+    "Encoder pre-training landmarks: Hugging Face danielelvs/{ksl,minds,ufop,include50}_mediapipe, derived from "
+    "KSL, MINDS-Libras, LIBRAS-UFOP and INCLUDE-50 (source licences to confirm before public release)",
+]
+
+
+def build(run: Path, vocab_cfg: list[dict]) -> tuple[PrototypeRecogniser, list[int], list, list[str]]:
+    encoder = Encoder(FEATURE_DIM).eval()
+    encoder.load_state_dict(torch.load(run / "encoder.pt", map_location="cpu"))
+    msl = load_packed("msl")
+    glosses = [norm_gloss(c.label.split("::", 1)[1]) for c in msl]
+    refs, owner = [], []
+    for k, v in enumerate(vocab_cfg):
+        ids = [i for i, g in enumerate(glosses) if g == v["msl_gloss"]]
+        if not ids:
+            raise SystemExit(f"no MSL clip for {v['msl_gloss']} ({v['gloss_id']})")
+        refs.append(embed(encoder, [msl[i] for i in ids], "cpu"))
+        owner += [k] * len(ids)
+    model = PrototypeRecogniser(encoder, torch.cat(refs), torch.tensor(owner), len(vocab_cfg)).eval()
+    return model, owner, msl, glosses
+
+
+def test_input(msl, glosses: list[str], gloss: str) -> tuple[torch.Tensor, torch.Tensor]:
+    clip = next(c for c, g in zip(msl, glosses, strict=True) if g == gloss)
+    x, m = model_input(clip.raw)
+    return torch.from_numpy(x[None]), torch.from_numpy(m[None])
+
+
+def parity(model: PrototypeRecogniser, onnx_path: Path, x: torch.Tensor, m: torch.Tensor) -> float:
+    import onnxruntime as ort
+
+    with torch.no_grad():
+        scores, z = model(x, m)
+    sess = ort.InferenceSession(str(onnx_path), providers=["CPUExecutionProvider"])
+    o_scores, o_z = sess.run(None, {"features": x.numpy(), "mask": m.numpy()})
+    return float(max(np.abs(o_scores - scores.numpy()).max(), np.abs(o_z - z.numpy()).max()))
+
+
+def calibrate(encoder: Encoder, msl, glosses: list[str], way: int, rng) -> tuple[float, dict]:
+    """Confidence threshold at which predictions are right THRESHOLD_TARGET_PRECISION of the time, measured with
+    leave-one-clip-out episodes of the vocabulary's size over MSL glosses with 2+ clips."""
+    z = embed(encoder, msl, "cpu")
+    by: dict[str, list[int]] = {}
+    for i, g in enumerate(glosses):
+        by.setdefault(g, []).append(i)
+    multi = [g for g, ids in by.items() if len(ids) >= 2]
+    pairs = []
+    for _ in range(CALIBRATION_EPISODES):
+        cls = rng.choice(multi, way, replace=False)
+        enrol, query = zip(*[rng.choice(by[g], 2, replace=False) for g in cls], strict=True)
+        sim = (z[list(query)] @ z[list(enrol)].T).numpy()
+        for row, true in zip(sim, range(way), strict=True):
+            p = softmax(row, C.SCORE_TEMPERATURE)
+            pairs.append((float(p.max()), int(p.argmax()) == true))
+    pairs.sort(reverse=True)
+    conf = np.array([p[0] for p in pairs])
+    right = np.array([p[1] for p in pairs], float)
+    precision = np.cumsum(right) / np.arange(1, len(right) + 1)
+    ok = np.where(precision >= C.THRESHOLD_TARGET_PRECISION)[0]
+    thr = float(conf[ok[-1]]) if len(ok) else float(np.median(conf))
+    above = conf >= thr
+    return round(thr, 4), {
+        "episodes_way": way,
+        "share_confident": round(float(above.mean()), 3),
+        "top1_when_confident": round(float(right[above].mean()), 3),
+        "top1_overall": round(float(right.mean()), 3),
+    }
+
+
+def main() -> None:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--run", type=Path, required=True)
+    ap.add_argument("--vocab", type=Path, required=True)
+    ap.add_argument("--out", type=Path, required=True)
+    ap.add_argument("--version")
+    ap.add_argument("--landmarker", type=Path, help="MediaPipe holistic_landmarker.task shipped with the model")
+    ap.add_argument("--check", action="store_true")
+    a = ap.parse_args()
+    vocab_cfg = json.loads(a.vocab.read_text(encoding="utf-8"))
+    model, owner, msl, glosses = build(a.run, vocab_cfg)
+    x, m = test_input(msl, glosses, vocab_cfg[0]["msl_gloss"])
+
+    if a.check:
+        manifest = json.loads((a.out / "manifest.json").read_text(encoding="utf-8"))
+        diff = parity(model, a.out / f"recogniser-{manifest['model_version']}.onnx", x, m)
+        print(f"parity max abs diff {diff:.2e} (tolerance {PARITY_TOLERANCE})")
+        sys.exit(0 if diff <= PARITY_TOLERANCE else 1)
+
+    if not a.version or not a.landmarker:
+        raise SystemExit("--version and --landmarker are required to export")
+    out = a.out / a.version
+    out.mkdir(parents=True, exist_ok=True)
+    shutil.copyfile(a.landmarker, out / LANDMARKER_FILE)
+    landmarker_sha = hashlib.sha256((out / LANDMARKER_FILE).read_bytes()).hexdigest()
+    onnx_path = out / f"recogniser-{a.version}.onnx"
+    torch.onnx.export(
+        model,
+        (x, m),
+        onnx_path,
+        input_names=["features", "mask"],
+        output_names=["scores", "embedding"],
+        opset_version=OPSET,
+        dynamo=False,
+    )
+    diff = parity(model, onnx_path, x, m)
+    print(f"parity max abs diff {diff:.2e}")
+    if diff > PARITY_TOLERANCE:
+        raise SystemExit("ONNX parity check failed")
+    threshold, stats = calibrate(model.encoder, msl, glosses, len(vocab_cfg), np.random.default_rng(C.SEED))
+    vocab = [{"index": 0, "gloss_id": "blank", "gloss": "<blank>"}, {"index": 1, "gloss_id": "fs", "gloss": "<fs>"}]
+    vocab += [
+        {"index": FIRST_SIGN_INDEX + k, "gloss_id": v["gloss_id"], "gloss": v["gloss"]} for k, v in enumerate(vocab_cfg)
+    ]
+    (out / "vocab.json").write_text(json.dumps(vocab, ensure_ascii=False, indent=1), encoding="utf-8")
+    run_cfg = json.loads((a.run / "config.json").read_text(encoding="utf-8"))
+    evals = {p.stem: json.loads(p.read_text(encoding="utf-8")) for p in a.run.glob("eval-*.json")}
+    manifest = {
+        "model_version": a.version,
+        "model_type": "embedding-prototype",
+        "feature_version": __feature_version__,
+        "inputs": {"features": [1, C.WINDOW_FRAMES, FEATURE_DIM], "mask": [1, C.WINDOW_FRAMES]},
+        "outputs": {"scores": [1, len(vocab_cfg)], "embedding": [1, C.EMBEDDING_DIM]},
+        "confidence_threshold": threshold,
+        "confidence": {"softmax_temperature": C.SCORE_TEMPERATURE, "calibration": stats},
+        "reference_clips_per_sign": {v["gloss_id"]: owner.count(k) for k, v in enumerate(vocab_cfg)},
+        "features": {"pose_points": list(POSE_POINTS), "face_points": list(FACE_POINTS)},
+        "held_out_metrics": evals,
+        "encoder_run": {"name": a.run.name, "datasets": run_cfg.get("datasets"), "git_sha": run_cfg.get("git_sha")},
+        "parity_max_abs_diff": diff,
+        "landmarker": {"file": LANDMARKER_FILE, "sha256": landmarker_sha},
+        "credits": CREDITS,
+        "created": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+    }
+    (out / "manifest.json").write_text(json.dumps(manifest, ensure_ascii=False, indent=1), encoding="utf-8")
+    print(f"exported {out} | threshold {threshold} {stats}")
+
+
+if __name__ == "__main__":
+    main()

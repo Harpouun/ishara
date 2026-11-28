@@ -219,6 +219,7 @@ Full requirements in `security.md`.
 ---
 
 ## Change Log
+- 2026-11-28 16:55 UTC | Worker image installs EGL and GLES (MediaPipe's tasks library needs them on CPU) and the build fails if MediaPipe's native library cannot load | Haroun (fix/wk-mediapipe-libs)
 - 2026-11-28 16:17 UTC | Deployment: worker runs as Container App `ishara-worker-<stage>` on CPU (no ingress), built and rolled by the deploy workflow, configured by configure.sh | Haroun (feat/infra-configure)
 - 2026-11-28 16:12 UTC | Worker adapted to the timed segmenter and upright frames: capture-time clock, frame rotation passed to ishara, worker no longer subsamples frames | Haroun (feat/wk-plumbing)
 - 2026-11-28 15:10 UTC | Images pulled with a pull-only ACR token; deploy-app.sh handles an app's first switch to the registry | Haroun (fix/ci-registry-token)

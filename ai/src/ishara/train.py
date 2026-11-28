@@ -33,7 +33,7 @@ def batch_inputs(clips: list[Clip], rng: np.random.Generator | None = None) -> t
         raw = clip.raw
         if rng is not None:
             raw = augment(raw, rng)
-            n = int(np.clip(round(len(raw) * rng.uniform(*C.AUG_SPEED)), C.MIN_SIGN_FRAMES, C.WINDOW_FRAMES))
+            n = int(np.clip(round(len(raw) * rng.uniform(*C.AUG_SPEED)), C.AUG_MIN_FRAMES, C.WINDOW_FRAMES))
         else:
             n = min(len(raw), C.WINDOW_FRAMES)
         xs[i, :n] = features(resample(raw, n))

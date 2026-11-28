@@ -10,8 +10,9 @@
 
 | Name | Required | Example | Notes |
 |---|---|---|---|
-| `NEXT_PUBLIC_API_URL` | yes | `https://ishara-api-dev.<region>.azurecontainerapps.io/api/v1` | API base. LiveKit URL comes from `POST /sessions`, not from env |
-| `NEXT_PUBLIC_APP_ENV` | no | `dev` | Shows an environment badge outside `prod` |
+| `NEXT_PUBLIC_API_URL` | yes (unless mock) | `https://ishara-api-dev.<region>.azurecontainerapps.io` | API **origin only**: the contract's paths already start with `/api/v1`, so a trailing `/api/v1` here would double it. LiveKit URL comes from `POST /sessions`, not from env. A non-mock build without it shows a configuration error instead of calling anything |
+| `NEXT_PUBLIC_MOCK` | no | `1` | `1` serves `contracts/examples.json` and simulates the worker (no API or LiveKit), and shows a "demo data" badge. Never set in production |
+| `NEXT_PUBLIC_APP_ENV` | no | `dev` | Environment name, `local` by default |
 
 ## backend/ (API)
 
@@ -70,3 +71,4 @@
 
 ## Change Log
 - 2026-11-28 00:30 UTC | Initial variable list from architecture | Fatih
+- 2026-11-28 02:10 UTC | frontend: NEXT_PUBLIC_API_URL is the API origin only (paths carry /api/v1); added NEXT_PUBLIC_MOCK | Zakaria (front-end scaffold)

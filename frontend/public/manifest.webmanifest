@@ -1,0 +1,18 @@
+{
+  "name": "Ishara · إشارة",
+  "short_name": "Ishara",
+  "description": "Moroccan Sign Language interpreter for service counters",
+  "lang": "ar-MA",
+  "dir": "rtl",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#f2eee5",
+  "theme_color": "#15130f",
+  "icons": [
+    { "src": "/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" },
+    { "src": "/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any maskable" },
+    { "src": "/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
+  ]
+}

@@ -1,0 +1,178 @@
+@import "tailwindcss";
+
+/*
+  Direction: paper and ink, one signal orange.
+  The deaf person's half is paper (#F2EEE5) with ink; the hearing half is ink with paper, so the two
+  readers never confuse whose side is whose. Orange means one thing everywhere: act now or live.
+  Contrast (WCAG): ink on paper 16.0:1, ink-soft on paper 8.2:1, ink on signal 5.95:1, signal on ink 5.95:1,
+  paper-soft on ink 11.1:1. Control borders use paper-edge (3.56:1 on paper) to meet the 3:1 non-text rule;
+  paper-line (1.6:1) is for decorative dividers only.
+*/
+@theme {
+  --color-paper: #f2eee5;
+  --color-paper-sunk: #e6e0d3;
+  --color-paper-line: #c9c0ae;
+  --color-paper-edge: #857c6c;
+  --color-ink: #15130f;
+  --color-ink-raised: #24211b;
+  --color-ink-line: #4a453b;
+  --color-ink-soft: #4a453c;
+  --color-paper-soft: #cfc8b9;
+  --color-signal: #ff5a1f;
+  --color-on-signal: #15130f;
+  --color-alert: #9b1c1c;
+  --color-alert-on-ink: #ff9b8f;
+
+  --font-sans: var(--font-readex), ui-sans-serif, system-ui, sans-serif;
+
+  --text-hero: clamp(2.75rem, 1.6rem + 5vw, 5.5rem);
+  --text-hero--line-height: 1.02;
+  --text-display: clamp(1.75rem, 1.2rem + 2.4vw, 3rem);
+  --text-display--line-height: 1.15;
+  --text-message: clamp(1.75rem, 1.1rem + 3vw, 3.25rem);
+  --text-message--line-height: 1.3;
+
+  --radius-tile: 14px;
+  --ease-out-quint: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@layer base {
+  html {
+    -webkit-text-size-adjust: 100%;
+    text-rendering: optimizeLegibility;
+  }
+
+  body {
+    @apply bg-paper text-ink font-sans antialiased;
+    font-size: 1.125rem;
+    line-height: 1.55;
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* Arabic script needs more air between lines than Latin at the same size. */
+  [dir="rtl"] {
+    line-height: 1.75;
+  }
+
+
+  h1,
+  h2,
+  h3 {
+    text-wrap: balance;
+  }
+
+  p {
+    text-wrap: pretty;
+  }
+
+  /* Focus is ink on paper (16:1) and signal on ink (5.95:1): orange on paper would only reach 2.7:1. */
+  :root {
+    --focus: var(--color-ink);
+  }
+  .surface-ink {
+    --focus: var(--color-signal);
+  }
+  :focus-visible {
+    outline: 3px solid var(--focus);
+    outline-offset: 3px;
+    border-radius: 6px;
+  }
+
+  button,
+  [role="button"],
+  input,
+  textarea {
+    touch-action: manipulation;
+  }
+}
+
+/* Arabic diacritics and tall letters collide at Latin display leading. Unlayered on purpose: it must win
+   over the line-height that the text-hero / text-display / text-message utilities set. */
+[dir="rtl"] .text-hero {
+  line-height: 1.25;
+}
+[dir="rtl"] .text-display,
+[dir="rtl"] .text-message {
+  line-height: 1.5;
+}
+
+/* Paper grain: static, drawn once, never animated, so it costs nothing on cheap phones. */
+.grain {
+  position: relative;
+  isolation: isolate;
+}
+.grain::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  opacity: 0.09;
+  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='220' height='220'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 0.08  0 0 0 0 0.07  0 0 0 0 0.06  0 0 0 .9 0'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>");
+}
+/* The same grain as a plain background, for elements that must keep their own positioning (sticky bars). */
+.texture-paper {
+  background-color: var(--color-paper);
+  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='220' height='220'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 0.08  0 0 0 0 0.07  0 0 0 0 0.06  0 0 0 .081 0'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>");
+}
+.grain-ink::before {
+  opacity: 0.12;
+  mix-blend-mode: screen;
+  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='220' height='220'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='3' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 0.95  0 0 0 0 0.93  0 0 0 0 0.9  0 0 0 .55 0'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>");
+}
+
+/* Dot-matrix signer: hands move like a slow sign, dots breathe. Off entirely for reduced motion. */
+@keyframes sign-left {
+  0%, 18% { transform: rotate(0deg); }
+  38%, 58% { transform: rotate(-34deg); }
+  78%, 100% { transform: rotate(0deg); }
+}
+@keyframes sign-right {
+  0%, 22% { transform: rotate(0deg); }
+  42%, 62% { transform: rotate(28deg) translateY(-6px); }
+  82%, 100% { transform: rotate(0deg); }
+}
+@keyframes dot-breathe {
+  0%, 100% { opacity: 0.55; }
+  50% { opacity: 1; }
+}
+.signer-forearm-left {
+  transform-box: view-box;
+  animation: sign-left 5.6s var(--ease-out-quint) infinite;
+}
+.signer-forearm-right {
+  transform-box: view-box;
+  animation: sign-right 5.6s var(--ease-out-quint) infinite;
+}
+.signer-dot {
+  animation: dot-breathe 2.8s ease-in-out infinite;
+}
+
+/* The live signing ring on the camera frame. */
+@keyframes live-pulse {
+  0%, 100% { box-shadow: 0 0 0 0 color-mix(in oklab, var(--color-signal) 55%, transparent); }
+  50% { box-shadow: 0 0 0 10px color-mix(in oklab, var(--color-signal) 0%, transparent); }
+}
+.live-ring {
+  animation: live-pulse 1.6s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .signer-forearm-left,
+  .signer-forearm-right,
+  .signer-dot,
+  .live-ring {
+    animation: none;
+  }
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+  }
+}
+
+/* The hearing half faces the other person across the counter. */
+.face-away {
+  transform: rotate(180deg);
+}

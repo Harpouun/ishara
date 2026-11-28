@@ -13,7 +13,8 @@ type WorkerErrorCode = Extract<WorkerMessage, { type: "error" }>["data"]["code"]
 export type DeafPhase =
   | { kind: "camera" }
   | { kind: "camera_failed"; failure: CameraFailure; fps?: number }
-  | { kind: "connecting" }
+  /** `workerReady`: the worker can join and say so before the camera track has finished publishing. */
+  | { kind: "connecting"; workerReady: boolean }
   | { kind: "connect_failed" }
   | { kind: "waiting_worker" }
   | { kind: "ready" }
@@ -71,10 +72,11 @@ export function deafReducer(state: DeafState, event: DeafEvent): DeafState {
       // A slow camera still works; it only earns a hint (more light), never a block.
       return {
         quality: event.fps != null && event.fps < CAMERA.goodFps ? { reason: "low_fps", fps: event.fps } : state.quality,
-        phase: { kind: "connecting" },
+        phase: { kind: "connecting", workerReady: false },
       };
     case "connected":
-      return phase.kind === "connecting" ? { ...state, phase: { kind: "waiting_worker" } } : state;
+      if (phase.kind !== "connecting") return state;
+      return { ...state, phase: phase.workerReady ? { kind: "ready" } : { kind: "waiting_worker" } };
     case "connect_failed":
       return { ...state, phase: { kind: "connect_failed" } };
     case "lost":
@@ -124,6 +126,7 @@ function onWorker(state: DeafState, message: WorkerMessage): DeafState {
   const { phase } = state;
   switch (message.type) {
     case "worker.ready":
+      if (phase.kind === "connecting") return { ...state, phase: { ...phase, workerReady: true } };
       return phase.kind === "waiting_worker" ? { ...state, phase: { kind: "ready" } } : state;
     case "signing.started":
       return phase.kind === "recording" ? { ...state, phase: { ...phase, signingNow: true } } : state;

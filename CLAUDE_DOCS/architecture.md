@@ -118,7 +118,7 @@ Everything runs in resource group `ishara-rg`, region `spaincentral` (ADR-013). 
 |---|---|---|
 | Front end | Container App `ishara-web-dev` / `ishara-web-prod`: static export served by nginx (`infra/web/`) | `deploy` workflow: `dev` to dev, `main` to prod |
 | API | Container App `ishara-api-dev` / `ishara-api-prod` (`backend/Dockerfile`) | Same workflow |
-| Images | Azure Container Registry `isharaacr<suffix>`, built with Docker on the Actions runner (ACR Tasks are not permitted on Azure for Students), pulled by managed identity `ishara-acr-pull` | Tagged with the commit SHA |
+| Images | Azure Container Registry `isharaacr<suffix>`, built with Docker on the Actions runner without attestations (ACR Tasks are not permitted on Azure for Students), pulled with the pull-only token `ishara-apps` (the Express environment rejects identity pulls) | Tagged with the commit SHA |
 | Worker | Not deployed yet. Docker image; GPU host chosen by Fatih. CPU locally until then | |
 | LiveKit | LiveKit Cloud, one project per environment | Manual config |
 | Clips, models | Storage `isharastore<suffix>`: `clips/<gloss_id>.mp4`, `models/<version>/vocab.json` (public read) | Uploaded by `ai/` scripts; never by CI on pull requests |
@@ -180,6 +180,7 @@ Full requirements in `security.md`.
 ---
 
 ## Change Log
+- 2026-11-28 15:10 UTC | Images pulled with a pull-only ACR token; deploy-app.sh handles an app's first switch to the registry | Haroun (fix/ci-registry-token)
 - 2026-11-28 05:30 UTC | Deployment section rewritten for Container Apps in Spain Central, ACR and the three workflows | Haroun (feat/be-api)
 - 2026-11-28 04:00 UTC | Mock mode can be enabled per provider | Haroun (feat/be-api)
 - 2026-11-28 03:05 UTC | LLM calls run inside one overall time budget | Haroun (feat/be-api)

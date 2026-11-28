@@ -78,7 +78,7 @@
 
 ### ADR-013: Everything on Azure Container Apps in Spain Central
 - **Date:** 2026-11-28
-- **Decision:** The API and the front end both run as Container Apps in one environment in `spaincentral` (`ishara-api-dev|prod`, `ishara-web-dev|prod`). The front end is the Next.js static export served by nginx (`infra/web/`). Images are built with Docker on the GitHub Actions runner, pushed to Azure Container Registry, and pulled by a managed identity (the subscription does not permit ACR Tasks, so `az acr build` is not available). GitHub Actions signs in to Azure with OIDC through a user-assigned managed identity with federated credentials (the university tenant does not allow app registrations). Speech lives in `germanywestcentral`, the nearest allowed region offering it. `infra/azure/provision.sh` creates everything.
+- **Decision:** The API and the front end both run as Container Apps in one environment in `spaincentral` (`ishara-api-dev|prod`, `ishara-web-dev|prod`). The front end is the Next.js static export served by nginx (`infra/web/`). Images are built with Docker on the GitHub Actions runner, pushed to Azure Container Registry, and pulled with a pull-only ACR token (`ishara-apps`, scope map `ishara-pull`). The subscription does not permit ACR Tasks, so `az acr build` is not available, and the Container Apps environment is an Express environment, which rejects identity-based registry pulls and drops registry entries that no image uses (`infra/azure/deploy-app.sh` sets image and registry together on an app's first deploy). GitHub Actions signs in to Azure with OIDC through a user-assigned managed identity with federated credentials (the university tenant does not allow app registrations). Speech lives in `germanywestcentral`, the nearest allowed region offering it. `infra/azure/provision.sh` creates everything.
 - **Why:** The Azure for Students subscription only allows `spaincentral`, `belgiumcentral`, `germanywestcentral`, `austriaeast` and `italynorth`, and Static Web Apps is offered in none of them. Container Apps with nginx keeps the CSP and Permissions-Policy headers `security.md` requires, scales to zero in dev, and puts both apps next to each other. Spain Central is the allowed region closest to Morocco and also offers Speech. ACR with a managed identity avoids a long-lived registry password that GitHub Container Registry would need for a private repo. OIDC avoids storing an Azure password in GitHub.
 - **Alternatives:** Storage static website (no custom headers without Front Door); GitHub Container Registry (needs a PAT stored in Azure).
 - **Status:** Accepted. Supersedes the Static Web Apps and GitHub Container Registry parts of ADR-002
@@ -86,6 +86,7 @@
 ---
 
 ## Change Log
+- 2026-11-28 15:10 UTC | ADR-013: images pulled with a pull-only ACR token (Express environment) | Haroun (fix/ci-registry-token)
 - 2026-11-28 05:30 UTC | ADR-013: Container Apps in Spain Central for API and front end, ACR, OIDC | Haroun (feat/be-api)
 - 2026-11-28 02:10 UTC | ADR-009 (Azure fast transcription), ADR-010 (schema-constrained output instead of temperature 0, proposed) | Haroun (feat/be-api)
 - 2026-11-28 00:30 UTC | ADR-001 to ADR-008 recorded from team decisions | Fatih

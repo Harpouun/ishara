@@ -49,7 +49,7 @@ Never log, persist, cache or send anywhere except the listed destination:
 - Transcripts and glosses are **untrusted**. They go into the user turn inside clear delimiters, never into the system prompt, and the system prompt states that delimited content is data, not instructions.
 - Outputs are JSON only, parsed and validated against the schemas in `api-contract.md`. `/gloss` output is filtered against `vocab.json`; `/translate` output is rejected if it contains a number not in the input or a gloss not in the input.
 - LLM output is displayed or spoken; never executed, used as a URL, path or HTML. Render all text as text (no `dangerouslySetInnerHTML`).
-- Temperature 0. Timeout 10 s. One retry on validation failure, then `LLM_FAILED`; the UI falls back to showing the confirmed glosses.
+- No sampling parameters (Claude Haiku 5.5 rejects them); output constrained by a JSON schema, then validated (ADR-010). Timeout 10 s per attempt, 12 s for all attempts. One retry on validation failure, then `LLM_FAILED`; the UI falls back to showing the confirmed glosses.
 
 ---
 
@@ -80,8 +80,8 @@ Over the limit: 429 `RATE_LIMITED`. Limits live in `backend/app/config.py`.
 
 ## Headers & front end
 
-- API: CORS allowlist from `CORS_ORIGINS` (Static Web Apps production and preview origins plus `http://localhost:3000`), never `*`. `X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer`.
-- Static Web Apps `staticwebapp.config.json`: CSP allowing self, the API origin, the LiveKit origin (`wss:`) and the Blob clips origin; `Permissions-Policy` allowing camera and microphone for self only.
+- API: CORS allowlist from `CORS_ORIGINS` (the front-end Container Apps origins plus `http://localhost:3000`), never `*`. `X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer`.
+- nginx `infra/web/security-headers.conf` (ADR-014): CSP allowing self, the API origin, the LiveKit origin (`wss:`) and the Blob clips origin; `Permissions-Policy` allowing camera and microphone for self only.
 - HTTPS everywhere; camera and mic access require it anyway.
 
 ---
@@ -118,7 +118,7 @@ Editions verified 2026-11-28: **OWASP Top 10:2025** and **OWASP ASVS 5.0.0** (Ma
 | Category | Surface in Ishara | Control |
 |---|---|---|
 | A01 Broken Access Control | LiveKit rooms, `POST /sessions` | Per-room tokens, minimum grants, random room ids, short TTL |
-| A02 Security Misconfiguration | Azure Container Apps, Static Web Apps, LiveKit project | CORS allowlist, CSP, no egress, no debug in prod, env-based config |
+| A02 Security Misconfiguration | Azure Container Apps, nginx front end, LiveKit project | CORS allowlist, CSP, no egress, no debug in prod, env-based config |
 | A03 Software Supply Chain Failures | npm and pip dependencies, Docker base images, GitHub Actions | Lockfiles, pinned action SHAs, Dependabot, slim official base images |
 | A04 Cryptographic Failures | Transport | HTTPS/WSS/DTLS everywhere; no custom crypto |
 | A05 Injection | LLM prompts (prompt injection), audio and text inputs | Delimited untrusted input, schema and vocabulary validation of output, no shell or SQL |
@@ -156,5 +156,6 @@ Any change that adds a surface (accounts, stored conversations, stored user file
 ---
 
 ## Change Log
+- 2026-11-29 08:00 UTC | LLM rule: schema-constrained output instead of temperature 0 (ADR-010 accepted); front-end headers live in infra/web (ADR-014) | Fatih (fix/docs-pitch-consistency)
 - 2026-11-28 16:12 UTC | Worker input limits: frame downscaling removed (preprocessing lives only in ishara.features), bounded frame queue listed | Haroun (feat/wk-plumbing)
 - 2026-11-28 00:30 UTC | Initial security reference: privacy rules, LiveKit token model, LLM validation, OWASP Top 10:2025 and ASVS 5.0.0 mapping | Fatih

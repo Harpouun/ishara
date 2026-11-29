@@ -8,7 +8,7 @@ A LiveKit agent that joins each conversation room, subscribes to the deaf person
 
 ## Stack
 
-Python 3.11, `livekit-agents` / `livekit` (`rtc.VideoStream`), the `ishara` package from `../ai` (installed editable), ONNX Runtime (CUDA provider when `DEVICE=cuda`), MediaPipe (via `ishara.features`). Docker image; GPU host TBD.
+Python 3.11, `livekit-agents` / `livekit` (`rtc.VideoStream`), the `ishara` package from `../ai` (installed editable), ONNX Runtime (CUDA provider when `DEVICE=cuda`), MediaPipe (via `ishara.features`). Docker image, runs on CPU in Azure Container Apps (ADR-014); GPU host TBD.
 
 ## Rules
 

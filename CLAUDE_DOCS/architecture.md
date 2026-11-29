@@ -10,7 +10,7 @@
 
 ```
  +--------------------------------------------------------------------------+
- | Browser PWA  (Next.js static export, Azure Static Web Apps)              |
+ | Browser PWA  (Next.js static export, nginx on Azure Container Apps)      |
  |  context picker . counter mode . chips + confirm . clip player . phrases |
  +-------+-------------------------------+----------------------^-----------+
          | HTTPS JSON (REST, /api/v1)    | WebRTC: camera 30fps | data channel
@@ -35,7 +35,7 @@
 
 | Hop | Transport | Notes |
 |---|---|---|
-| Browser to API | HTTPS, JSON, `/api/v1` | CORS allowlist: the Static Web Apps origins only |
+| Browser to API | HTTPS, JSON, `/api/v1` | CORS allowlist: the front-end origins only |
 | Browser to LiveKit | WebRTC (UDP, TURN/TLS fallback) | Token from `POST /sessions`; publishes camera track named `sign-cam` |
 | LiveKit to Worker | WebRTC; worker joins as an agent participant | Worker subscribes only to `sign-cam` |
 | Worker to Browser | LiveKit data channel, reliable, topic `ishara` | JSON messages defined in `api-contract.md` |
@@ -54,7 +54,7 @@
 
 ### B. Deaf to hearing (video in, text + speech out)
 Turn-based on one phone screen: the deaf person presses **Record**, signs, presses **Stop**, confirms the recognised signs, and the screen then switches to the staff member, who reads, listens and replies; after the reply the screen switches back and plays it as sign clips. The front end only accepts `signing.*` and `recognition.*` messages while Record is on (it sends `control.reset` when Record is pressed), so hand movements outside a recording are never read as a message. Several segments signed during one recording are merged into one message. At the start of each conversation, before the record button is available, the front end shows a notice asking for one sign at a time with a short pause after each (an animated sign, pause, sign, pause strip, readable without text) that the person closes with OK, and keeps a small version on screen while recording. **AI:** the recogniser can rely on these pauses to cut signs; tell the front end the pause length the model needs so the notice can match it. *Possible contract addition for AI/back end:* explicit `control.record_start` / `control.record_stop` messages so the worker can close a segment on Stop instead of waiting for hands down.
-1. Worker reads frames (`rtc.VideoStream`) and runs `ishara.features` per frame: pose 33, hands 2x21, face subset, normalised exactly as in training.
+1. Worker reads frames (`rtc.VideoStream`) and runs `ishara.features` per frame: pose 0..24, face subset (27), hands 2x21 (94 landmarks), normalised exactly as in training.
 2. Segmenter watches hand height and motion. Hands rise: emits `signing.started`. Hands drop or stay still about 1.5 s: emits `signing.ended` and closes the segment (max 1024 frames, about 34 s).
 3. Recogniser runs on the segment (sliding-window classifier, isolated model + DTW, or CTC, as the model manifest selects) and emits `recognition.final` with the recognition JSON. Optional `recognition.partial` during signing.
 4. Browser shows chips with top-3 alternatives. The deaf person confirms or taps an alternative.
@@ -107,7 +107,7 @@ frame (RGB, 30fps)
   -> recogniser-<version>.onnx: encoder -> 256-d embedding -> cosine to each sign's reference clips (MSL clips plus
        KArSL clips, ishara.data.karsl, and clips enrolled from recordings, ishara.data.references; ADR-017)
   -> ishara.recognise: rejected as removed no_sign when a hand is seen in under 10% of the sign's frames or the
-       best cosine is below the manifest's score_floor (the softmax only compares the 12 signs, so it cannot say
+       best cosine is below the manifest's score_floor (the softmax only compares the vocabulary's signs, so it cannot say
        "none of them"); otherwise softmax (T=0.1) -> confidence, top-3 alternatives, uncertain below the threshold
   -> recognition.partial after each sign, recognition.final after the message (contract recognition JSON)
 ```
@@ -223,6 +223,7 @@ Full requirements in `security.md`.
 ---
 
 ## Change Log
+- 2026-11-29 08:00 UTC | Docs match the code: front end on nginx Container Apps, 94 landmarks (pose 25), vocabulary-size wording | Fatih (fix/docs-pitch-consistency)
 - 2026-11-28 23:30 UTC | Reference sources: MSL, KArSL, enrolled recordings; vocab-v2 | Fatih (feat/ai-enrolled-references)
 - 2026-11-28 22:30 UTC | Reference clips can be enrolled from recordings; vocab-v2 (24 signs) | Fatih (feat/ai-enrolled-references)
 - 2026-11-28 21:00 UTC | Feature version 2: HolisticExtractor corrects landmarks for the frame's shape; the segmenter's aspect argument (17:30 entry) is removed because its input is already corrected | Fatih (fix/ai-portrait-aspect)

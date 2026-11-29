@@ -37,13 +37,14 @@
 ### ADR-005: Keypoints include face
 - **Date:** 2026-11-28
 - **Decision:** Pose 33 + hands 2x21 + a face subset. Exact face points defined once in `ishara.features.FACE_POINTS`.
+- **Update:** as built, pose keeps points 0..24 (MediaPipe guesses the legs when off-screen) and `FACE_POINTS` has 27 points: 94 landmarks, 716 features per frame.
 - **Why:** Facial expressions carry MoSL grammar (questions, negation).
 - **Alternatives:** Pose + hands only (75 points, matches dataset .npy).
 - **Status:** Accepted
 
 ### ADR-006: LLM for language, not recognition
 - **Date:** 2026-11-28
-- **Decision:** Claude Haiku 5.5 (default, behind a provider interface) turns confirmed glosses into Darija, MSA and French, and turns speech transcripts into closed-vocabulary gloss lists. Temperature 0, JSON output, validated.
+- **Decision:** Claude Haiku 5.5 (default, behind a provider interface) turns confirmed glosses into Darija, MSA and French, and turns speech transcripts into closed-vocabulary gloss lists. Temperature 0 (superseded by ADR-010: schema-constrained output), JSON output, validated.
 - **Why:** No training needed for grammar and word order; validation keeps it from inventing content.
 - **Alternatives:** Template-based generation; other LLMs (still possible via the interface).
 - **Status:** Accepted
@@ -74,7 +75,7 @@
 - **Decision:** LLM calls send no `temperature`. Output is constrained by a JSON schema (`output_config.format`) at `effort: low`, then validated by Pydantic and the content rules, with one retry.
 - **Why:** Claude Haiku 5.5 rejects any non-default sampling parameter with HTTP 400, so "temperature 0" cannot be sent. The schema plus validation gives what temperature 0 was for: well-formed output that adds nothing unsigned.
 - **Alternatives:** An older model that accepts `temperature`.
-- **Status:** Proposed (Haroun). Needs Fatih's approval because it changes the LLM rule in `security.md` and `backend/CLAUDE.md`
+- **Status:** Accepted (proposed by Haroun, approved by Fatih 2026-11-29; `security.md` and `backend/CLAUDE.md` updated)
 
 ### ADR-011: One embedding recogniser with sign prototypes, pause segmentation; CTC deferred
 - **Date:** 2026-11-28
@@ -135,6 +136,7 @@
 ---
 
 ## Change Log
+- 2026-11-29 08:00 UTC | ADR-010 accepted; ADR-005 as built (pose 25, 94 landmarks); ADR-006 temperature points to ADR-010 | Fatih (fix/docs-pitch-consistency)
 - 2026-11-29 00:30 UTC | ADR-017 update: vocab-v3, 25 signs | Fatih (feat/ai-vocab-v3)
 - 2026-11-28 23:30 UTC | ADR-017: vocab-v2 sources (MSL + KArSL), 22 signs | Fatih (feat/ai-enrolled-references)
 - 2026-11-28 22:30 UTC | ADR-017 enrolled reference clips | Fatih (feat/ai-enrolled-references)

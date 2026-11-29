@@ -52,6 +52,23 @@ jobs:
           ruff format --check .
           pytest
 
+      # Without the train extra (torch), the ONNX export test is skipped; export parity runs at release.
+      - name: AI
+        if: hashFiles('ai/pyproject.toml') != ''
+        working-directory: ai
+        run: |
+          pip install -e ".[dev]"
+          ruff check .
+          pytest
+
+      - name: Worker
+        if: hashFiles('worker/pyproject.toml') != ''
+        working-directory: worker
+        run: |
+          pip install -e ../ai -e ".[dev]"
+          ruff check .
+          pytest
+
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         if: hashFiles('frontend/package-lock.json') != ''
         with:

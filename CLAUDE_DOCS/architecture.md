@@ -165,7 +165,7 @@ Everything runs in resource group `ishara-rg`, region `spaincentral` (ADR-014). 
 | Speech | Cognitive Services `ishara-speech` (F0) in `germanywestcentral`: Speech is not offered in Spain Central | Key stored as Container Apps secret `azure-speech-key` |
 
 **Pipeline** (`.github/workflows/`):
-- `ci` runs on every pull request and push: files under 5 MB, `contracts/validate.py`, back-end and front-end checks. It is the required status check.
+- `ci` runs on every pull request and push: files under 5 MB, `contracts/validate.py`, back-end, AI, worker and front-end checks. It is the required status check.
 - `deploy` runs only after `ci` succeeds on a push to `dev` or `main`. It builds the API, front-end and worker images with Docker, pushes them to the registry, rolls the apps to the new revision and checks `/api/v1/health`. Pull requests never get Azure credentials.
 - `release-model` (manual) points an API environment at `models/<version>/` by setting `MODEL_VERSION` and `VOCAB_URL`, then waits for `/health` to report the version. No code change or rebuild.
 
@@ -223,6 +223,7 @@ Full requirements in `security.md`.
 ---
 
 ## Change Log
+- 2026-11-29 08:15 UTC | ci also runs the AI and worker checks | Fatih (fix/ci-ai-worker-tests)
 - 2026-11-28 23:30 UTC | Reference sources: MSL, KArSL, enrolled recordings; vocab-v2 | Fatih (feat/ai-enrolled-references)
 - 2026-11-28 22:30 UTC | Reference clips can be enrolled from recordings; vocab-v2 (24 signs) | Fatih (feat/ai-enrolled-references)
 - 2026-11-28 21:00 UTC | Feature version 2: HolisticExtractor corrects landmarks for the frame's shape; the segmenter's aspect argument (17:30 entry) is removed because its input is already corrected | Fatih (fix/ai-portrait-aspect)

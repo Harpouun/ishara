@@ -1,8 +1,15 @@
 import numpy as np
 
 from helpers import frame
-from ishara.config import MESSAGE_END_S, MIN_SIGN_S, REST_S
-from ishara.features.layout import LEFT_HAND_START
+from ishara.config import MESSAGE_END_S, MIN_SIGN_S, REFERENCE_ASPECT, REST_S
+from ishara.features.extract import to_reference_aspect
+from ishara.features.layout import (
+    LEFT_HAND_START,
+    POSE_LEFT_SHOULDER,
+    POSE_LEFT_WRIST,
+    POSE_RIGHT_SHOULDER,
+    POSE_RIGHT_WRIST,
+)
 from ishara.segment import MessageEnded, PauseSegmenter, Sign, SigningStarted, hands_up
 
 FPS = 30.0
@@ -28,6 +35,24 @@ def test_hands_up_uses_pose_wrist_when_hand_model_drops_out():
     raw[LEFT_HAND_START:] = np.nan  # both hand models lost (sign next to the face)
     assert hands_up(raw)
     assert not hands_up(frame(False, np.random.default_rng(0)))
+
+
+def wrists_below_shoulders(shoulder_widths: float, aspect: float) -> np.ndarray:
+    """Shoulders 0.4 of the frame width apart; both wrists this many shoulder widths below them, measured in pixels
+    of a frame with this width / height."""
+    raw = frame(False, np.random.default_rng(0))
+    raw[LEFT_HAND_START:] = np.nan
+    raw[POSE_LEFT_SHOULDER, :2] = (0.7, 0.3)
+    raw[POSE_RIGHT_SHOULDER, :2] = (0.3, 0.3)
+    raw[[POSE_LEFT_WRIST, POSE_RIGHT_WRIST], 1] = 0.3 + shoulder_widths * 0.4 * aspect
+    return raw
+
+
+def test_rest_line_is_at_the_same_body_height_in_portrait_and_landscape():
+    for aspect in (9 / 16, REFERENCE_ASPECT):
+        # A wrist one shoulder width below the shoulders is resting, half a shoulder width below is signing.
+        assert not hands_up(to_reference_aspect(wrists_below_shoulders(1.0, aspect), aspect))
+        assert hands_up(to_reference_aspect(wrists_below_shoulders(0.5, aspect), aspect))
 
 
 def test_empty_frame_is_hands_down_without_warnings():

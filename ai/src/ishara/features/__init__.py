@@ -7,7 +7,7 @@ manifest names another feature version.
 from ishara.features.layout import FACE_POINTS, HAND_POINTS, POSE_POINTS, K
 from ishara.features.normalise import FEATURE_DIM, active_span, features, model_input, resample
 
-__feature_version__ = "1"
+__feature_version__ = "2"  # 2: y in REFERENCE_ASPECT frame units
 
 __all__ = [
     "FACE_POINTS",

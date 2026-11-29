@@ -13,14 +13,13 @@
 
 | # | Severity | Issue | Area | Notes |
 |---|---|---|---|---|
-| 1 | High | **MoSL data is thin.** Public datasets only. MSL (Maarouf, Mendeley v1 zip) gives 1,029 single-word clips for 913 glosses; only 124 glosses have 2+ clips. MoSL (Ben Zaid) videos are not distributed (CSV only). Accuracy on the MSL test half, 12-sign rounds: 59% top-1 (`isolated-a-0.2`); the top-3 chips and the confirm step carry the demo | `ai/` | Vocabulary limited to 12 signs (`ai/configs/vocab-v1.json`). Next: request the MoSL videos from Ben Zaid et al.; `ai/reports/vocab_counts.csv` lists every gloss |
+| 1 | High | **MoSL data is thin.** Public datasets only. MSL (Maarouf, Mendeley v1 zip) gives 1,029 single-word clips for 913 glosses; only 124 glosses have 2+ clips. MoSL (Ben Zaid) videos are not distributed (CSV only). Accuracy on the MSL test half, 12-sign rounds: 64% top-1 (`isolated-a-0.4`); the top-3 chips and the confirm step carry the demo | `ai/` | Vocabulary limited to 12 signs (`ai/configs/vocab-v1.json`). Next: request the MoSL videos from Ben Zaid et al.; `ai/reports/vocab_counts.csv` lists every gloss |
 | 2 | High | **GPU host not chosen.** Worker cannot be deployed with GPU until Fatih decides | `worker/`, infra | Worker image must run on CPU (`DEVICE=cpu`) so local dev and a CPU fallback work |
 | 4 | Medium | **No held-out MoSL signer.** MSL signers are unidentified, so MSL numbers are leave-one-clip-out, not guaranteed held-out signer | `ai/` | Unseen-signer numbers come from the other sign languages (`ishara.eval --test minds`). MSL numbers use a fixed calibration/test split by gloss (`ishara.data.splits`, ADR-013) and say they are not held-out signer |
 | 5 | Medium | **Clip library rights.** MSL clips were collected from online videos | `ai/`, `frontend/` | CC BY 4.0 credit in the app's About screen and README; check original sources before any public deployment beyond the demo |
 | 6 | Low | **Name overlap** with Isharatech (Cadi Ayyad) | pitch | Team kept "Ishara". The pitch acknowledges Isharatech by name |
 | 7 | Low | **Darija STT quality unknown** (Azure `ar-MA`) | `backend/` | Typed input is the fallback path in the UI |
 | 8 | High | **Fast transcription `ar-MA` not verified.** `/asr` uses Azure fast transcription (ADR-009); locale and region support are untested with a real key | `backend/app/services/stt.py` | The first call with the dev key settles it. Fallback: short-audio REST with ogg/opus |
-| 9 | High | **LLM prompts not written.** `/translate` and `/gloss` return `LLM_FAILED` (logged `prompt_missing`) until `backend/app/prompts/translate_v1.md` and `gloss_v1.md` exist. Mock mode is unaffected | `backend/app/prompts/` (Fatih) | Prompts follow the request format in `architecture.md`, "API implementation" |
 | 10 | Medium | **`vocab.json` shape assumed** as an array of `{"index","gloss_id","gloss"}` | `backend/app/services/vocab.py`, `ai/` export | Fatih to confirm or change the export; the API refuses to start on a mismatch |
 | 11 | Medium | **"Temperature 0" cannot be sent to Claude Haiku 5.5** (400 on non-default sampling); replaced by schema-constrained output (ADR-010) | `security.md`, `backend/CLAUDE.md` | Fatih to approve ADR-010 and update both rule lines |
 | 12 | Medium | **Browser token has `canSubscribe: false`** (minimum grant for counter mode); worker data messages are expected to arrive regardless | `backend/app/services/livekit.py` | Confirm `worker.ready` reaches the browser on the dev LiveKit project; if not, enable subscribe and record why |
@@ -30,7 +29,9 @@
 | 16 | Medium | **Signs must be separated by a brief hands-down pause.** Without a pause the sign error rate is 47% against 28% with one (`ai/reports/eval-2026-11-28.md`) | `ai/`, `frontend/` | UI instruction "lower your hands after each sign" (Zakaria). CTC once continuous MoSL data exists |
 | 17 | Medium | **Pre-training data licences unconfirmed** (KSL, MINDS-Libras, LIBRAS-UFOP, INCLUDE-50 via Hugging Face) | `ai/` | Fine for the demo; confirm before public release; credits in the model manifest |
 | 18 | High | **Worker not yet run against LiveKit with a real model.** `worker/` is implemented and unit-tested on synthetic keypoints and a tiny ONNX model; no end-to-end run with the dev LiveKit project, the exported model and a phone camera yet, so CPU fps and end-of-signing to `recognition.final` latency are unmeasured | `worker/` | Run `python -m worker dev`, sign 3 known signs, record the latency (worker/CLAUDE.md, "Verify") |
-| 19 | Medium | **Portrait versus landscape framing.** MediaPipe coordinates are fractions of frame width and height, so a portrait phone frame changes vertical distances relative to the mostly landscape training video: about 6 to 7 points top-1 (`ai/reports/eval-2026-11-28.md` section 5) | `ai/` | Fix: aspect-correct coordinates at extraction (frame size is known) plus aspect augmentation in training; needs a feature version bump and re-export |
+| 20 | Medium | **Rejection trades a few right answers for far fewer invented ones.** Since `isolated-a-0.3` a movement matching no vocabulary sign is removed as `no_sign` instead of guessed. MSL test half, 12-sign rounds (`isolated-a-0.4`): 88% of right answers kept, 83% of wrong answers and 85% of signs outside the vocabulary rejected; inputs with no hands always rejected (`ai/reports/eval-2026-11-28.md` section 2) | `ai/` | The deaf person re-signs or uses the phrase grid. `SCORE_FLOOR_KEEP` in `ai/src/ishara/config.py` moves the balance; re-export to apply |
+| 21 | Medium | **Enrolled signs depend on the enrolled signer.** Signs added from recordings (`ishara.data.references`, ADR-017) are recognised best for the person who recorded them; for anyone else they rest on one person's clips. Words MSL lacks (pain, fever, numbers, yes, no) are signed as the enrolled signer signs them | `ai/` | Say so in the demo and pitch; report enrolled-signer checks separately from MSL test-half numbers; enrol more signers, ideally deaf MoSL signers, before real use |
+| 22 | High | **The vocabulary mixes two sign languages.** Pain, headache, fever, sick, two, three, eat, help, doctor, medicine, cold, allergy and diarrhea (13 of 25 in vocab-v3) are Arabic Sign Language signs from KArSL (Saudi signers), not MoSL; a Moroccan deaf person may sign them differently and their playback clips are skeletons | `ai/` | Demo signer copies the shown signs; say so in the pitch. Replace with MoSL signs from Ben Zaid et al. (requested) or recorded with deaf MoSL signers |
 
 ---
 
@@ -65,6 +66,12 @@
 ---
 
 ## Change Log
+- 2026-11-29 00:30 UTC | #22 lists the 13 KArSL signs of vocab-v3 | Fatih (feat/ai-vocab-v3)
+- 2026-11-28 23:30 UTC | Added #22 vocab-v2 mixes MoSL and KArSL signs | Fatih (feat/ai-enrolled-references)
+- 2026-11-28 22:30 UTC | Added #21 enrolled signs depend on the enrolled signer | Fatih (feat/ai-enrolled-references)
+- 2026-11-28 21:00 UTC | Removed #19 portrait framing (fixed by feature version 2, ADR-016); #1 and #20 numbers for isolated-a-0.4 | Fatih (fix/ai-portrait-aspect)
+- 2026-11-28 20:15 UTC | Removed #9: prompts exist (translate_v2, gloss_v1) | Fatih (fix/ai-translate-no-symptoms)
+- 2026-11-28 19:30 UTC | Added #20 rejection trade-off (measured) | Fatih (fix/ai-open-set-rejection, after Haroun's end-to-end findings)
 - 2026-11-28 15:10 UTC | Added #19 portrait/landscape framing (measured; #11 on the branch) | Fatih (feat/ai-recogniser)
 - 2026-11-28 14:50 UTC | #18 narrowed (#10 on the branch): worker implemented, live end-to-end run still pending | Haroun (feat/wk-plumbing)
 - 2026-11-28 14:45 UTC | #1 accuracy updated to the clean test half (isolated-a-0.2); #4 references the fixed split | Fatih (feat/ai-recogniser)

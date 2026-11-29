@@ -28,7 +28,9 @@ from ishara.features.layout import (
 
 
 def hands_up(raw: np.ndarray) -> bool:
-    """True when a wrist is above the rest line. Pose wrists back up the hand model, which drops out near the face."""
+    """True when a wrist is above the rest line. Pose wrists back up the hand model, which drops out near the face.
+    raw comes from ishara.features.extract in REFERENCE_ASPECT frame units, so the line sits at the same body height
+    in portrait and landscape frames (on raw portrait fractions it fell below the frame and hands never rested)."""
     shoulders = raw[[POSE_LEFT_SHOULDER, POSE_RIGHT_SHOULDER]]
     if not np.isfinite(shoulders[:, :2]).all():  # nobody in view, or the pose model lost the body
         return not np.isnan(raw[LEFT_HAND_START:]).all()

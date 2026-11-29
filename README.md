@@ -40,7 +40,7 @@ See the Commands section of [`CLAUDE.md`](CLAUDE.md). Copy each app's `.env.exam
 
 ## Limits (honest scope)
 
-Ishara v1 recognises a limited vocabulary of isolated and chained signs. Fluent continuous MoSL with full facial grammar is the long-term goal and needs data collected with deaf signers. Accuracy figures are measured on signers the model never saw. None of the team are native signers.
+Ishara v1 recognises a limited vocabulary of isolated and chained signs. Fluent continuous MoSL with full facial grammar is the long-term goal and needs data collected with deaf signers. MoSL accuracy is leave-one-clip-out, since the public MoSL dataset does not identify its signers; unseen-signer accuracy is measured on other sign languages. None of the team are native signers.
 
 ## Data credits
 

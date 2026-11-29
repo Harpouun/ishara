@@ -128,14 +128,14 @@ Never mark work complete without proof. Run the checks for every area you touche
 (summary; full detail in `CLAUDE_DOCS/architecture.md`)
 
 ```
-Browser PWA (Next.js, Azure Static Web Apps)
+Browser PWA (Next.js static export, nginx on Azure Container Apps)
    | camera 30fps + mic over WebRTC          ^ data channel: status, recognition JSON
    v                                         |
 LiveKit room (one per conversation) ---------+
    | deaf user's video track
    v
-Worker (Python, livekit-agents, GPU host TBD)
-   frames -> ishara.features (keypoints: pose 33, hands 2x21, face subset -> features)
+Worker (Python, livekit-agents, Azure Container Apps on CPU; GPU host TBD)
+   frames -> ishara.features (94 landmarks: pose 25, face 27, hands 2x21 -> 716 features)
           -> segmenter (hands up/down) -> recogniser (ONNX) -> recognition JSON
 
 Browser -> API (FastAPI, Azure Container Apps)
@@ -190,7 +190,7 @@ npm ci                                   # install
 npm run gen:api                          # TS types from ../contracts/openapi.json (works before the backend exists)
 npm run dev                              # http://localhost:3000, needs NEXT_PUBLIC_API_URL
 npm run lint && npm run typecheck        # run after every change
-npm run build                            # static export, what Azure Static Web Apps serves
+npm run build                            # static export, served by nginx on Azure Container Apps
 
 # Back end (Python 3.11)
 cd backend
@@ -214,8 +214,8 @@ python -m ishara.data.hf_landmarks ksl minds ufop include50   # pre-training lan
 python -m ishara.data.msl --model <holistic_landmarker.task>  # MSL videos -> landmarks (MediaPipe)
 python -m ishara.train --config configs/encoder-adapt.yaml
 python -m ishara.eval --run <run dir> --test minds|msl        # unseen-signer / MSL numbers we report
-python -m ishara.export --run <run dir> --vocab configs/vocab-v1.json --version <v> --out <dir> --landmarker <holistic_landmarker.task>
-python -m ishara.export --check --run <run dir> --vocab configs/vocab-v1.json --out <dir>/<v>  # parity
+python -m ishara.export --run <run dir> --vocab configs/vocab-v3.json --version <v> --out <dir> --landmarker <holistic_landmarker.task>
+python -m ishara.export --check --run <run dir> --vocab configs/vocab-v3.json --out <dir>/<v>  # parity
 python -m ishara.data.karsl --poses <dir>                    # KArSL landmarks (Kaggle kars502-pose-75) -> packed
 python -m ishara.data.references --videos <dir> --name refs-demo --signer demo-1 --landmarker <task>  # enrol a signer
 python -m ishara.data.clips --vocab configs/vocab-v3.json --out <dir>/clips --karsl-poses <dir> [--references ...]

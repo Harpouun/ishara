@@ -8,7 +8,7 @@ The only thing users touch: a mobile-first PWA on a phone or tablet standing on 
 
 ## Stack
 
-Next.js (App Router, `output: 'export'`), TypeScript strict, Tailwind, `livekit-client`, zod, `openapi-typescript` for API types. Node 22. Served by Azure Static Web Apps.
+Next.js (App Router, `output: 'export'`), TypeScript strict, Tailwind, `livekit-client`, zod, `openapi-typescript` for API types. Node 22. Served by nginx on Azure Container Apps (`infra/web/`, ADR-014).
 
 ## Rules
 

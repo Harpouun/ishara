@@ -121,7 +121,7 @@ Request bodies to start from: `translate.request` and `gloss.request` in `contra
 
 ## Open decisions (yours)
 
-1. **ADR-010:** schema-constrained output instead of temperature 0 (Haiku 5.5 rejects `temperature`). Approve, then update the "temperature 0" lines in `security.md` and `backend/CLAUDE.md`.
+1. **ADR-010:** schema-constrained output instead of temperature 0. Accepted 2026-11-29; `security.md` and `backend/CLAUDE.md` updated.
 2. **`vocab.json` shape** above: confirm or send yours.
 3. **Minimum camera fps:** the front end accepts 20, the docs and worker say 30. Pick one; the worker's `MIN_FPS` follows.
 4. **`control.record_start` / `control.record_stop`:** proposed by the front end so the worker closes a segment on Stop. A contract change.
@@ -129,5 +129,6 @@ Request bodies to start from: `translate.request` and `gloss.request` in `contra
 ---
 
 ## Change Log
+- 2026-11-29 08:00 UTC | ADR-010 resolved | Fatih (fix/docs-pitch-consistency)
 - 2026-11-28 20:15 UTC | translate_v2 replaces translate_v1 (no symptom unless signed); prompt status updated | Fatih (fix/ai-translate-no-symptoms)
 - 2026-11-28 04:30 UTC | Handoff written: deliverables, vocab.json shape, exact LLM request and response formats, validation rules, local test setup, open decisions | Haroun (feat/be-api)

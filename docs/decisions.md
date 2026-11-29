@@ -1,7 +1,6 @@
 # Ishara: Architecture Decision Records
 
 > Every meaningful technical decision (tool choice, infra change, architectural pattern) gets an entry here.
-> Claude Code: add an entry when you make or are told about a decision; never delete one, mark it Superseded instead.
 > Format: ID, date, decision, why, alternatives considered, status.
 
 ---
@@ -74,7 +73,7 @@
 - **Decision:** LLM calls send no `temperature`. Output is constrained by a JSON schema (`output_config.format`) at `effort: low`, then validated by Pydantic and the content rules, with one retry.
 - **Why:** Claude Haiku 5.5 rejects any non-default sampling parameter with HTTP 400, so "temperature 0" cannot be sent. The schema plus validation gives what temperature 0 was for: well-formed output that adds nothing unsigned.
 - **Alternatives:** An older model that accepts `temperature`.
-- **Status:** Proposed (Haroun). Needs Fatih's approval because it changes the LLM rule in `security.md` and `backend/CLAUDE.md`
+- **Status:** Proposed (Haroun). Needs Fatih's approval because it changes the LLM rule in `security.md` and the backend rules
 
 ### ADR-011: One embedding recogniser with sign prototypes, pause segmentation; CTC deferred
 - **Date:** 2026-11-28
@@ -118,7 +117,7 @@
 ### ADR-016: Correct landmarks for the frame's shape at extraction (feature version 2)
 - **Date:** 2026-11-28
 - **Decision:** `ishara.features.extract.HolisticExtractor` rescales landmark y as if every frame were 16:9 (`to_reference_aspect`, `REFERENCE_ASPECT`), from the shape of the upright frame. Feature version 2. The segmenter, the recogniser, training data and reference clips all receive corrected landmarks, so no consumer needs the frame's shape; the segmenter-only aspect argument of PR #12 is removed. Packed MSL landmarks were migrated with each video's frame size (identical to re-extraction).
-- **Why:** MediaPipe x and y are fractions of frame width and height, so a portrait phone frame changes body proportions by (16/9)^2: real 9:16 crops of the MSL test half fell from 65% to 44% top-1, and the end-to-end tests saw 6 of 12 sign clips right. Corrected: 55%, and 9 of 12 right with no wrong guess on the clips except the one also wrong in landscape. 16% of MSL clips are portrait videos, so the same correction also raised the ordinary test half from 61% to 65% (10 signs). One correction at extraction keeps preprocessing in one place (CLAUDE.md).
+- **Why:** MediaPipe x and y are fractions of frame width and height, so a portrait phone frame changes body proportions by (16/9)^2: real 9:16 crops of the MSL test half fell from 65% to 44% top-1, and the end-to-end tests saw 6 of 12 sign clips right. Corrected: 55%, and 9 of 12 right with no wrong guess on the clips except the one also wrong in landscape. 16% of MSL clips are portrait videos, so the same correction also raised the ordinary test half from 61% to 65% (10 signs). One correction at extraction keeps preprocessing in one place (project rule).
 - **Alternatives:** passing the aspect to each consumer (PR #12 did it for the segmenter; the recogniser and data would each need it); aspect augmentation alone (cannot undo a known 3.2x distortion); retraining on corrected data (measured: below the shipped encoder with corrected references, `ai/reports` section 4).
 - **Status:** Accepted
 

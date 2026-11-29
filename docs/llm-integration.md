@@ -1,7 +1,6 @@
 # Ishara: LLM Integration Handoff (for the AI lead)
 
 > What the API already does around the LLM, and exactly what the AI side must supply for `/translate` and `/gloss` to work for real.
-> Claude Code: read before writing or changing `backend/app/prompts/`, `vocab.json`, or anything the API's LLM layer depends on.
 > Owners: prompts and `vocab.json` are Fatih's; the code that calls the LLM (`backend/app/services/llm.py`, `translation.py`, `glossing.py`) is Haroun's.
 
 ---
@@ -121,7 +120,7 @@ Request bodies to start from: `translate.request` and `gloss.request` in `contra
 
 ## Open decisions (yours)
 
-1. **ADR-010:** schema-constrained output instead of temperature 0 (Haiku 5.5 rejects `temperature`). Approve, then update the "temperature 0" lines in `security.md` and `backend/CLAUDE.md`.
+1. **ADR-010:** schema-constrained output instead of temperature 0 (Haiku 5.5 rejects `temperature`). Approve, then update the "temperature 0" lines in `security.md` and the backend rules.
 2. **`vocab.json` shape** above: confirm or send yours.
 3. **Minimum camera fps:** the front end accepts 20, the docs and worker say 30. Pick one; the worker's `MIN_FPS` follows.
 4. **`control.record_start` / `control.record_stop`:** proposed by the front end so the worker closes a segment on Stop. A contract change.

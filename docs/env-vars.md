@@ -1,7 +1,6 @@
 # Ishara: Environment Variables
 
 > Master list of every environment variable across all apps.
-> Claude Code: update this whenever an env var is added, renamed, confirmed or removed. Each app ships a `.env.example` with the same names and no values.
 > Secrets live in Azure Container Apps secrets (prod/dev) and in local `.env` files (never committed).
 
 ---

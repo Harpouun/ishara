@@ -1,6 +1,6 @@
 // Offline support for the counter app. Bump VERSION whenever this file's caching rules change.
 // Only static files and the public context/phrase lists are cached. Translations, speech, clips and
-// anything else that can carry what a person said are never stored (CLAUDE_DOCS/security.md).
+// anything else that can carry what a person said are never stored (docs/security.md).
 const VERSION = "ishara-v1";
 const SHELL = ["/", "/conversation/", "/manifest.webmanifest", "/icon.svg"];
 const PUBLIC_API = /\/api\/v1\/(contexts|phrases\/[a-z_]+)$/;

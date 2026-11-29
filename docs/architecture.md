@@ -1,7 +1,6 @@
 # Ishara: Architecture Reference
 
 > Source of truth for system architecture. Update this when the architecture changes.
-> Claude Code: read the relevant sections before modifying routes, the worker, LiveKit logic, features or deployment.
 > Seeded from the team brief before any code existed. As code lands, replace intent with fact and keep the change log current.
 
 ---
@@ -171,7 +170,7 @@ Everything runs in resource group `ishara-rg`, region `spaincentral` (ADR-014). 
 
 Provider keys live only as Container Apps secrets. `dev` may mock providers that have no key yet (`MOCK_PROVIDERS`); `prod` refuses to start with any mock.
 
-**Configuration** (`infra/azure/configure.sh`, run by hand after `provision.sh` whenever keys or the model change): `STAGE=dev|prod` plus the provider values as environment variables (`CLAUDE_DOCS/env-vars.md`). It validates everything before any write (`wss://` LiveKit URL, voice ids, `MODEL_VERSION` format, `models/<version>/vocab.json` reachable and holding signs, optionally the ElevenLabs key), stores keys as Container Apps secrets, sets the API's variables with `secretref:`, sets `MOCK_PROVIDERS` on dev from what is still missing and removes it on prod (refused unless every provider and the model are given), configures `ishara-worker-<stage>` (same LiveKit secrets and agent name, `MODEL_BASE_URL`, `MODEL_VERSION`, `DEVICE=cpu`, after checking the worker's model files are uploaded) and says what the worker still lacks to start, then waits for `/health` to report the model version and prints which providers are real. `DRY_RUN=1` prints the planned writes with secrets masked.
+**Configuration** (`infra/azure/configure.sh`, run by hand after `provision.sh` whenever keys or the model change): `STAGE=dev|prod` plus the provider values as environment variables (`docs/env-vars.md`). It validates everything before any write (`wss://` LiveKit URL, voice ids, `MODEL_VERSION` format, `models/<version>/vocab.json` reachable and holding signs, optionally the ElevenLabs key), stores keys as Container Apps secrets, sets the API's variables with `secretref:`, sets `MOCK_PROVIDERS` on dev from what is still missing and removes it on prod (refused unless every provider and the model are given), configures `ishara-worker-<stage>` (same LiveKit secrets and agent name, `MODEL_BASE_URL`, `MODEL_VERSION`, `DEVICE=cpu`, after checking the worker's model files are uploaded) and says what the worker still lacks to start, then waits for `/health` to report the model version and prints which providers are real. `DRY_RUN=1` prints the planned writes with secrets masked.
 
 ---
 

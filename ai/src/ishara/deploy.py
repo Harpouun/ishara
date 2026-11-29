@@ -58,7 +58,7 @@ def main() -> None:
     a = ap.parse_args()
     conn = os.environ.get("AZURE_STORAGE_CONNECTION_STRING")
     if not conn:
-        raise SystemExit("set AZURE_STORAGE_CONNECTION_STRING in this shell first (see CLAUDE_DOCS/env-vars.md)")
+        raise SystemExit("set AZURE_STORAGE_CONNECTION_STRING in this shell first (see docs/env-vars.md)")
     manifest = json.loads((a.model_dir / "manifest.json").read_text(encoding="utf-8"))
     version = manifest["model_version"]
     vocab = json.loads((a.model_dir / "vocab.json").read_text(encoding="utf-8"))

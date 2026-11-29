@@ -2,7 +2,7 @@
 
 The MSL video for signs with an "msl_gloss"; for a "karsl_sign", the first KArSL repetition drawn as a skeleton (only
 landmarks are published); otherwise the first enrolled repetition (ishara.data.references), cut from the recording.
-Spec from CLAUDE_DOCS/llm-integration.md: at most 480p, H.264, 25 fps, no audio, faststart.
+Spec from docs/llm-integration.md: at most 480p, H.264, 25 fps, no audio, faststart.
 python -m ishara.data.clips --vocab configs/vocab-v2.json --out <dir> [--karsl-poses <dir>]
     [--references <name> --videos <dir>]
 (needs ffmpeg on PATH)

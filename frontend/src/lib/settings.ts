@@ -1,4 +1,4 @@
-// Every tunable number in the front end lives here (root CLAUDE.md: no magic numbers).
+// Every tunable number in the front end lives here (project rule: no magic numbers).
 
 const rawApiUrl = process.env.NEXT_PUBLIC_API_URL ?? "";
 

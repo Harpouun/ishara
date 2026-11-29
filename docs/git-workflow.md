@@ -1,8 +1,6 @@
 # Ishara: Git Workflow
 
 > How code moves from a laptop to the demo. The jury reads this repository, so the history must look like a disciplined team built it.
-> Claude Code: follow this for every branch, commit and PR. Never push to `main` or `dev` directly.
-
 ---
 
 ## Branches
@@ -45,7 +43,7 @@ Small commits on the branch are fine; the squash merge produces one clean commit
 2. Fill in `.github/pull_request_template.md`: what, why, how verified, screenshots for UI, contract impact.
 3. Keep PRs small (aim for under 400 changed lines). One concern per PR.
 4. Required to merge into `dev`: CI green, 1 approval from a teammate who did not write it.
-5. Contract changes (`contracts/`, `CLAUDE_DOCS/api-contract.md`): Fatih plus the owner on the other side approve.
+5. Contract changes (`contracts/`, `docs/api-contract.md`): Fatih plus the owner on the other side approve.
 6. Squash merge; delete the branch.
 
 ---

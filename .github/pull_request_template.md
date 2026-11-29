@@ -11,8 +11,8 @@
 <!-- Commands run and their result; happy path + at least one failure path. Screenshots or a short clip for UI. -->
 
 ## Contract and docs
-- [ ] No change to `contracts/` or `CLAUDE_DOCS/api-contract.md`, **or** both updated and Fatih + the other side approved
-- [ ] Relevant `CLAUDE_DOCS` file and change log updated (architecture, env vars, decisions, known issues)
+- [ ] No change to `contracts/` or `docs/api-contract.md`, **or** both updated and Fatih + the other side approved
+- [ ] Relevant `docs` file and change log updated (architecture, env vars, decisions, known issues)
 
 ## Checklist
 - [ ] CI green

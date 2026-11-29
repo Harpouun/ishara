@@ -45,7 +45,7 @@ Thumbs.db
 !.vscode/extensions.json
 .idea/
 
-# Claude Code personal settings
+# Local agent and editor settings
 .claude/settings.local.json
 .claude/worktrees/
 CLAUDE.local.md

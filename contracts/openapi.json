@@ -3,7 +3,7 @@
   "info": {
     "title": "Ishara API",
     "version": "1.0.0",
-    "description": "Contract between the Ishara front end, API and worker. Source of truth: this file plus examples.json and CLAUDE_DOCS/api-contract.md. The backend implements it; the front end generates types from it. Data-channel messages (LiveKit topic 'ishara') are defined under components.schemas (WorkerMessage, BrowserMessage); they are not HTTP routes."
+    "description": "Contract between the Ishara front end, API and worker. Source of truth: this file plus examples.json and docs/api-contract.md. The backend implements it; the front end generates types from it. Data-channel messages (LiveKit topic 'ishara') are defined under components.schemas (WorkerMessage, BrowserMessage); they are not HTTP routes."
   },
   "servers": [
     {"url": "http://localhost:8000", "description": "local"}

@@ -8,7 +8,7 @@ version = "0.1.0"
 description = "Ishara inference worker: joins each LiveKit conversation room and runs the MoSL recogniser"
 requires-python = ">=3.11"
 # The ishara package (../ai) is installed first, editable locally and from the repo in Docker
-# (CLAUDE.md, "Commands"); it brings numpy, onnxruntime and mediapipe.
+# (README, "Run locally"); it brings numpy, onnxruntime and mediapipe.
 dependencies = [
     "livekit-agents>=1.2,<2",
     "livekit>=1.0,<2",

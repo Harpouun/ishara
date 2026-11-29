@@ -1,7 +1,6 @@
 # Ishara: API & Message Contract
 
 > Source of truth for every HTTP endpoint and every data-channel message between front end, API and worker.
-> Claude Code: read before changing any route, request/response model, or LiveKit message. Changing this contract is a sensitive surface: confirm first.
 > The machine-readable copy is `contracts/openapi.json` (routes and data-channel message schemas) plus `contracts/examples.json` (one example per request, response, error and message). `python contracts/validate.py` checks they agree. Those files, this doc and the code must agree; the JSON files win if they conflict with this doc.
 > Contract first: the front end generates types from `contracts/openapi.json` and the backend implements it. Neither waits for the other.
 

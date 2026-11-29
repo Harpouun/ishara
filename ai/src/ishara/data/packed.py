@@ -24,7 +24,7 @@ class Clip:
 def data_dir() -> Path:
     path = os.environ.get("AI_DATA_DIR")
     if not path:
-        raise RuntimeError("AI_DATA_DIR is not set (see CLAUDE_DOCS/env-vars.md)")
+        raise RuntimeError("AI_DATA_DIR is not set (see docs/env-vars.md)")
     return Path(path)
 
 

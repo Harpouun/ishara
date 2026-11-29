@@ -162,7 +162,7 @@ Everything runs in resource group `ishara-rg`, region `spaincentral` (ADR-014). 
 | Worker | Container App `ishara-worker-dev` / `ishara-worker-prod` from `worker/Dockerfile` (python:3.11-slim, CPU onnxruntime, non-root, `python -m worker start`, health check on 8081), built from the repo root, `DEVICE=cpu`: no ingress, it dials out to LiveKit Cloud; 2 vCPU and 4 GiB for MediaPipe and ONNX at 30 fps; one replica always running, also the maximum (no HTTP scale rule without ingress). A GPU host stays the lead's call (ADR-002) | Same workflow |
 | LiveKit | LiveKit Cloud, one project per environment | Manual config |
 | Clips, models | Storage `isharastore<suffix>`: `clips/<gloss_id>.mp4`, `models/<version>/vocab.json` (public read) | `python -m ishara.deploy` by the AI lead; never by CI on pull requests |
-| Speech | Cognitive Services `ishara-speech` (F0) in `germanywestcentral`: Speech is not offered in Spain Central | Key stored as Container Apps secret `azure-speech-key` |
+| Speech | Cognitive Services `ishara-speech` (S0; F0 throttled overlapping fast transcriptions with HTTP 429) in `germanywestcentral`: Speech is not offered in Spain Central | Key stored as Container Apps secret `azure-speech-key` |
 
 **Pipeline** (`.github/workflows/`):
 - `ci` runs on every pull request and push: files under 5 MB, `contracts/validate.py`, back-end and front-end checks. It is the required status check.
@@ -227,6 +227,7 @@ Full requirements in `security.md`.
 - 2026-11-28 22:30 UTC | Reference clips can be enrolled from recordings; vocab-v2 (24 signs) | Fatih (feat/ai-enrolled-references)
 - 2026-11-28 21:00 UTC | Feature version 2: HolisticExtractor corrects landmarks for the frame's shape; the segmenter's aspect argument (17:30 entry) is removed because its input is already corrected | Fatih (fix/ai-portrait-aspect)
 - 2026-11-28 19:30 UTC | Recogniser rejects movements that match no vocabulary sign (no hands, or best cosine below score_floor) as removed no_sign | Fatih (fix/ai-open-set-rejection, after Haroun's end-to-end findings)
+- 2026-11-28 17:40 UTC | Speech moved from F0 to S0: F0 returned 429 on overlapping recordings | Haroun (fix/infra-speech-s0)
 - 2026-11-28 17:30 UTC | Pause segmenter places its rest line using the upright frame's aspect: on portrait phones hands never counted as down, so signs were cut every 5 s and messages only at 1024 frames | Haroun (fix/ai-rest-line-aspect), for Fatih's review
 - 2026-11-28 16:55 UTC | Worker image installs EGL and GLES (MediaPipe's tasks library needs them on CPU) and the build fails if MediaPipe's native library cannot load | Haroun (fix/wk-mediapipe-libs)
 - 2026-11-28 16:17 UTC | Deployment: worker runs as Container App `ishara-worker-<stage>` on CPU (no ingress), built and rolled by the deploy workflow, configured by configure.sh | Haroun (feat/infra-configure)

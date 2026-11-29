@@ -99,10 +99,16 @@ for container in clips models; do
 done
 BLOB="https://${STORAGE}.blob.core.windows.net"
 
-step "Speech $SPEECH (free tier, $SPEECH_LOCATION)"
-exists az cognitiveservices account show -g "$RG" -n "$SPEECH" ||
+# S0, not the free F0: F0 answered fast transcription with HTTP 429 after about 10 s as soon as two
+# recordings overlapped, which the staff side saw as failed transcripts.
+SPEECH_SKU=S0
+step "Speech $SPEECH ($SPEECH_SKU, $SPEECH_LOCATION)"
+if exists az cognitiveservices account show -g "$RG" -n "$SPEECH"; then
+  az cognitiveservices account update -g "$RG" -n "$SPEECH" --sku "$SPEECH_SKU" -o none
+else
   az cognitiveservices account create -g "$RG" -n "$SPEECH" -l "$SPEECH_LOCATION" --kind SpeechServices \
-    --sku F0 --yes -o none
+    --sku "$SPEECH_SKU" --yes -o none
+fi
 SPEECH_KEY=$(az cognitiveservices account keys list -g "$RG" -n "$SPEECH" --query key1 -o tsv)
 
 # Apps start from a placeholder image; the deploy workflow replaces it with the real one.

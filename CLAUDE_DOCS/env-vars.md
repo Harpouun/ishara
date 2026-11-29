@@ -61,7 +61,7 @@ Read only by `worker/config.py` (pydantic-settings, also from `worker/.env`). Th
 | `MODEL_BASE_URL` | yes | no | Public Blob container for `models/`, `https://` only; the worker downloads `<MODEL_BASE_URL>/<MODEL_VERSION>/{manifest.json, vocab.json, recogniser-<version>.onnx, holistic_landmarker.task}` into a temporary directory deleted on exit |
 | `MODEL_VERSION` | yes | no | Current: `isolated-a-0.6` (vocab-v3, 25 signs; feature version 2; the `ishara` package refuses models built for another feature version or without `score_floor`). Same value in API and worker. Must equal the manifest's `model_version` and match `^[a-z0-9][a-z0-9._-]{0,47}$` without `..` (part of the download URL) |
 | `DEVICE` | no | no | `cpu` (default, and the only option the Docker image supports) or `cuda` (needs an image with `onnxruntime-gpu`) |
-| `MIN_FPS` | no | no | Default 30. Below it (with a 5% tolerance for 29.x cameras), measured over 2 s of processed frames, the worker sends `quality.warning: low_fps` at most every 10 s |
+| `MIN_FPS` | no | no | Default 15 (top-1 within 1 point of 25 fps down to 15 fps, `ai/reports/eval-2026-11-28.md`; phones send 17 to 25 fps). Below it (with a 5% tolerance for 29.x cameras), measured over 2 s of processed frames, the worker sends `quality.warning: low_fps` at most every 10 s |
 | `LOG_LEVEL` | no | no | `INFO` default; applies to the `ishara` loggers. LiveKit's own loggers follow `LIVEKIT_LOG_LEVEL` or `--log-level` |
 
 ## ai/ (local only)
@@ -93,6 +93,7 @@ Each provider group is optional on `dev`; `MOCK_PROVIDERS` is computed from what
 ---
 
 ## Change Log
+- 2026-11-29 00:20 UTC | Worker MIN_FPS default 30 to 15: the low-frame-rate warning fired all the time on phones at 17 to 25 fps, where accuracy is unchanged | Haroun (fix/wk-min-fps)
 - 2026-11-29 00:30 UTC | Current MODEL_VERSION isolated-a-0.6 (vocab-v3) | Fatih (feat/ai-vocab-v3)
 - 2026-11-28 23:30 UTC | Current MODEL_VERSION isolated-a-0.5 (vocab-v2) | Fatih (feat/ai-enrolled-references)
 - 2026-11-28 21:00 UTC | Current MODEL_VERSION isolated-a-0.4 (feature version 2) | Fatih (fix/ai-portrait-aspect)

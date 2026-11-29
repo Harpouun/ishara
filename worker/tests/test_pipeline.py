@@ -17,6 +17,7 @@ from ishara.recognise import Recogniser
 from livekit import rtc
 
 from worker.agent import frame_input
+from worker.config import Settings
 from worker.messages import encode
 from worker.pipeline import CaptureClock, FpsMeter, SignPipeline
 
@@ -86,7 +87,12 @@ async def until(condition, what: str) -> None:
 
 class Harness:
     def __init__(
-        self, model_dir, extractor: ScriptedExtractor, fps: float = FPS, rotation_deg: int = 0
+        self,
+        model_dir,
+        extractor: ScriptedExtractor,
+        fps: float = FPS,
+        rotation_deg: int = 0,
+        min_fps: float = 30.0,
     ) -> None:
         self.extractor = extractor
         self.fps = fps
@@ -97,7 +103,7 @@ class Harness:
             recogniser=Recogniser(model_dir),
             recognise_pool=ThreadPoolExecutor(max_workers=2),
             publish=self.publish,
-            min_fps=30.0,
+            min_fps=min_fps,
             room="conv-test",
         )
         self._task: asyncio.Task[None] | None = None
@@ -219,6 +225,20 @@ def test_low_fps_is_reported_with_the_measured_rate(model_dir):
     assert h.types() == ["quality.warning"], "repeats within WARNING_REPEAT_S are throttled"
     assert h.published[0]["data"]["reason"] == "low_fps"
     assert h.published[0]["data"]["measured_fps"] == pytest.approx(15.0, abs=0.5)
+
+
+def test_a_typical_phone_rate_raises_no_warning_by_default(model_dir):
+    extractor = ScriptedExtractor(script([(False, 60)]))
+
+    async def scenario() -> Harness:
+        default = Settings.model_fields["min_fps"].default
+        h = Harness(model_dir, extractor, fps=17.0, min_fps=default)
+        h.start()
+        await h.feed(0, 60)
+        await h.stop()
+        return h
+
+    assert run(scenario).published == []
 
 
 def test_full_frame_rate_raises_no_warning(model_dir):

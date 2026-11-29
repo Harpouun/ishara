@@ -63,7 +63,9 @@ class Settings(BaseSettings):
     # Becomes part of the download URL, so it is restricted to a safe path segment.
     model_version: str = Field(pattern=r"^[a-z0-9][a-z0-9._-]{0,47}$")
     device: Literal["cpu", "cuda"] = "cpu"
-    min_fps: float = Field(default=30.0, gt=0, le=120)
+    # 15: the recogniser loses under 1 point of top-1 down to 15 fps (ai/reports/eval-2026-11-28.md,
+    # robustness), while phones commonly send 17 to 25 fps, so a higher floor warns about nothing.
+    min_fps: float = Field(default=15.0, gt=0, le=120)
     log_level: Literal["DEBUG", "INFO", "WARNING", "ERROR"] = "INFO"
 
     @field_validator("livekit_url")
